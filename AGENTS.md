@@ -34,6 +34,8 @@ Faster while working: `cmake --build ~/build/linux --target vulcano cad_tests`, 
 
 - **Packages:** only from Microsoft's vcpkg registry (pinned in `vcpkg.json`) or Ubuntu's archive, and only if they work on Windows and
   Linux. Ask before adding one.
+- **Free of charge:** nothing may cost money, for the project or for users: no paid services, libraries or accounts, and in CI only GitHub's
+  standard machines (never "larger runners"). See [PLAN.md](PLAN.md), section 13.
 - **Standards:** never write values or rules from a standard into the code or from memory. They come from a standards pack with a source.
 - **Correctness first:** check results with a method that doesn't depend on the one that made them. Compare tests with formulas or
   hand-written answers, not with the program's own output.

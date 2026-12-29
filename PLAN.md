@@ -22,7 +22,11 @@ In priority order:
 4. **Compactness:** small download, few dependencies, no bundled browser or runtime.
 5. **AI-friendly:** an AI can do everything a user can, through a documented interface, with any provider.
 
-**Standing rule:** resource use is always visible. The heatmaps ship in every build, not only developer builds.
+**Standing rules:**
+
+- **Free of charge** (decided): nobody needs money to use, build, test or publish Vulcano. No paid versions, features, accounts or services,
+  and it works without the internet. Whatever costs money can only be an extra that nothing depends on. Section 13 says how.
+- Resource use is always visible. The heatmaps ship in every build, not only developer builds.
 
 Platforms: Windows 10/11 and Linux, both x64. Minimum computer: 4 GB of memory, 1366 x 768 pixels, OpenGL 3.3 (decided). Licence: **LGPL-2.1-or-later** (decided). Drawing standards: **ISO** (decided).
 
@@ -189,7 +193,7 @@ repaired, skipped or lost.
 | Assembly | Known mechanisms: position, remaining freedom, conflicts, interference |
 | Fuzzing | Importers and `model.json`, with memory checks (ASan/UBSan); thread checks (TSan) on Linux |
 | Performance | Benchmarks and budgets, see PERFORMANCE.md |
-| AI | A fixed set of prompts judged by design checks (from M2; run on demand, as it costs money) |
+| AI | A fixed set of prompts judged by design checks (from M2). Run by hand with a free local model, never needed for a build or a release |
 
 Tests are independent of each other so they can run in parallel. Slow suites are split across CI jobs.
 
@@ -232,8 +236,8 @@ through a local pipe/socket so the user sees changes live. No network port is op
 Errors must be actionable: "Fillet failed: radius 5 mm, adjacent face only 3.2 mm wide", with the names involved.
 Text inside imported files is treated as data, never as instructions to the AI.
 
-**Later (M7):** an optional chat panel with any provider, including local models, and a Python API generated from
-the same schemas. Keys go in the OS credential store. Nothing is sent anywhere unless enabled.
+**Later (M7):** an optional chat panel with any provider. It must work completely with a free local model.
+Also a Python API, generated from the same schemas. Keys for providers go in the OS credential store. Nothing is sent anywhere unless enabled.
 
 **AI-friendly repository:** `AGENTS.md`, generated command reference, small modules, one-command build and test.
 
@@ -325,7 +329,7 @@ Throwaway prototypes (S1 to S8), each with a pass mark and a fallback. S9 and S1
 
 ### Working without the standards documents for now
 
-Access to the paid standards comes later, so the work is ordered around it:
+Access to the standards comes later, so the work is ordered around it:
 
 | Until then we can | We can't |
 |---|---|
@@ -334,7 +338,8 @@ Access to the paid standards comes later, so the work is ordered around it:
 | Use test rules clearly labelled "unverified" | Mark a drawing "Checked" or "Released", or state conformity |
 
 - **In M3**, holes accept typed sizes. Standard sizes are added when ISO 273 and the thread standards are available.
-- **M5 can start but not finish** without the documents. They are bought in order of need: thread and hole sizes first, then lines, views,
+- **M5 can start but not finish** without the documents. The project buys none: they are read where that is
+  free, for example in a library, a university or at the reviewer's. They are needed in this order: thread and hole sizes first, then lines, views,
   dimensions and title block, then tolerances.
 - **The reviewer** first sees a few sample drawings during S7, so misunderstandings surface early, then the full reference set in M5 and M6.
 
@@ -362,14 +367,26 @@ AI access comes before the GUI because it needs only the core and tests the comm
 ## 13. Release and project basics
 
 - **Packages:** Windows installer and portable zip; Linux AppImage, with Flatpak later.
+- **Costs: none.** Checked on 2026-12-29:
+
+  | What | How it stays free |
+  |---|---|
+  | Repository, builds and tests | GitHub charges nothing for public repositories on its standard machines. Larger machines cost money, so they are never used |
+  | Downloads | GitHub releases. No own server or domain |
+  | Compiler on Windows | Microsoft's Build Tools need a Visual Studio licence. The free Community edition is one, for individuals and for open-source programs |
+  | Signing for Windows | The SignPath Foundation signs open-source programs for free, but chooses which. Otherwise unsigned, with checksums |
+  | AI access | The MCP server is part of the program. Users choose their AI program, and free local ones must work |
+  | Standards | Free access only. Without it, drawings stay "experimental" and say so |
+  | Review | Volunteers |
+
 - **Privacy:** no telemetry. Crash and performance reports stay local unless the user shares them.
 - **Contributions:** sign-off (DCO), `CONTRIBUTING.md`, `SECURITY.md`, code of conduct.
 
 ## 14. Open items
 
 1. **Name:** decided on 2026-12-29. The project is Vulcano, the command `vulcano`, and files end in `.vpart`, `.vassembly` and `.vdrawing`.
-2. **Standards documents:** access agreed, but later. Thread and hole standards needed by M3, the rest by M5.
+2. **Standards documents:** access agreed, but later, and only where it is free. Thread and hole standards needed by M3, the rest by M5.
 3. **Permission to publish tables** (S9): ask by M3.
 4. **Native Wayland** (S2): test on a PC with Linux installed. The program uses XWayland until then.
-5. **First start on Windows** (S3): took 16 s once, probably an antivirus check. Measure on a clean PC, and check whether signing helps.
+5. **First start on Windows** (S3): took 16 s once, probably an antivirus check. Measure on a clean PC, and check whether signing helps (only if it is free, see section 13).
 6. **Old graphics** (U0 in UI.md): decide whether to offer Mesa, a new package, for computers without OpenGL 3.3.

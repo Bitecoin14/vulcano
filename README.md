@@ -3,7 +3,8 @@
 [![CI](https://github.com/Bitecoin14/vulcano/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Bitecoin14/vulcano/actions/workflows/ci.yml)
 
 An open-source parametric 3D CAD program for Windows and Linux: parts, assemblies and technical drawings that follow ISO standards.
-Fast, compact, compatible with other programs, and easy for AI tools to use.
+Fast, compact, compatible with other programs, and easy for AI tools to use. Free for everyone, for any purpose: no paid version, no
+account, no internet needed.
 
 **Status:** early development, no release yet. A command-line program builds parts from a script, and reads and writes STEP and STL. There
 is no window yet. Drawings and assemblies come later, see the [plan](PLAN.md).
@@ -29,7 +30,7 @@ Every result is checked by separate code before it is saved, and an exported STE
 
 | System | You need | Build and test |
 |---|---|---|
-| Windows 10 or 11 | Visual Studio Build Tools with C++, and [vcpkg](https://github.com/microsoft/vcpkg) in `C:\src\vcpkg` | `scripts\build.ps1` |
+| Windows 10 or 11 | Visual Studio with C++ (the free Community edition is enough), or its Build Tools, and [vcpkg](https://github.com/microsoft/vcpkg) in `C:\src\vcpkg` | `scripts\build.ps1` |
 | Ubuntu 24.04 | `sudo scripts/setup-ubuntu.sh $USER` once, which installs the compiler and vcpkg | `mkdir -p ~/build && scripts/build.sh linux` |
 
 The first build also builds the libraries, which takes 15 to 30 minutes or more. After that, it takes a few minutes.

@@ -14,7 +14,7 @@ Software can check how a design is documented. Whether the design itself is suit
 qualified person. The program says so in every conformity report.
 
 **Status of this document:** I confirmed editions and scopes from public catalogues and searches. I have **not** read the
-standards themselves, which are paid documents. Every rule below must be checked against the purchased text
+standards themselves, which are paid documents. Every rule below must be checked against the official text
 before it is implemented.
 
 ## 2. Main decisions
@@ -81,7 +81,7 @@ cannot decide and ask the user to confirm, rather than guess.
 | Exported file read back and compared: volume, area, centre of mass, size | On every STEP export |
 
 - **Reference standards:** ISO 10303-42 and -242 for the geometry and exchange format, ISO 10303-59 for product data quality, ISO 16792
-  for annotations on 3D models. The quality criteria and limits need the purchased text.
+  for annotations on 3D models. The quality criteria and limits need the official text.
 - **STEP:** write validation properties so the receiving program can also check the result. CI tests AP242 files with NIST's free
   STEP File Analyzer, which checks them against the CAx-IF recommended practices. NIST notes that it does not cover every aspect.
 - **STL has no units.** The program warns about this and recommends 3MF, now ISO/IEC 25422:2025.
@@ -196,8 +196,8 @@ ISO's terms prohibit copying its content, in whole or part, without written perm
 ## 9. What this needs from people
 
 - **The standards themselves: available later.** Until then, rules stay "unverified" and no drawing can be marked checked or released
-  (see PLAN.md section 11). About 25 documents. One is listed at CHF 204, so the full set probably costs thousands of francs. National
-  bodies, universities and libraries may offer cheaper access.
+  (see PLAN.md section 11). About 25 documents. One is listed at CHF 204, so the full set probably costs thousands of francs. **The
+  project doesn't buy them.** Libraries, universities and national bodies may offer free reading. Without that, drawings stay "experimental".
 - **A qualified reviewer: available.** Still to agree: experience with ISO GPS tolerancing, how much time they can give, and whether their name
   may appear in rule records. Their review cannot be replaced by software or AI.
 

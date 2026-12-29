@@ -206,7 +206,7 @@ also works in the GUI. Anything that appears on a drawing also needs its standar
 | AI-08 | AI evaluation set | Fixed prompts judged by design checks | M2 |
 | AI-09 | Live connection | AI works on the model open in the GUI, with changes highlighted | M3 |
 | AI-12 | Standards check for AI | `check_standards` tool; AI can fix problems but not release | M5 |
-| AI-10 | Chat panel | Optional download; any provider or local model | M7 |
+| AI-10 | Chat panel | Optional download; any provider, and complete with a free local model | M7 |
 | AI-11 | Python API | Optional download; generated from the schemas | M7 |
 
 ## Performance visibility (PF)

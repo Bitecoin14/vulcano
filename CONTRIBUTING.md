@@ -19,7 +19,7 @@ public. For a security problem, follow [SECURITY.md](SECURITY.md) instead.
 - Vulcano is licensed under LGPL-2.1-or-later, and so is your contribution.
 - **No code from GPL projects** such as SolveSpace or Dune 3D, and none that you may not pass on.
 - **No text, tables or values copied from ISO standards.** ISO doesn't allow it. Name the standard and the clause instead.
-- New libraries need to be agreed in an issue first.
+- New libraries need to be agreed in an issue first. They must be free of charge for everybody, like Vulcano itself.
 - If AI tools wrote a large part, say so in the pull request. You are responsible for it in the same way.
 
 ## Sign your commits
