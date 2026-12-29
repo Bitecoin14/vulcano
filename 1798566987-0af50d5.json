@@ -1,0 +1,168 @@
+{
+ "commit": "0af50d5",
+ "time": 1798566987,
+ "system": "Linux",
+ "results": {
+  "join_box": {
+   "help": "Join a box",
+   "ms": 3.64694,
+   "peak_mb": 20.586496
+  },
+  "hole_1": {
+   "help": "Drill a hole",
+   "ms": 1.604869,
+   "peak_mb": 19.39456
+  },
+  "holes_200": {
+   "help": "Drill 200 holes at once",
+   "ms": 175.980987,
+   "peak_mb": 45.010944
+  },
+  "cut_torus": {
+   "help": "Cut a ring out of a sphere",
+   "ms": 3.603331,
+   "peak_mb": 19.091456
+  },
+  "fillet_1": {
+   "help": "Round one edge",
+   "ms": 2.623732,
+   "peak_mb": 18.108416
+  },
+  "fillet_50": {
+   "help": "Round the edges of a face with 50 holes",
+   "ms": 103.51035,
+   "peak_mb": 28.274688
+  },
+  "part_10": {
+   "help": "Build a part with 10 features",
+   "ms": 20.248854,
+   "peak_mb": 22.556672
+  },
+  "part_50": {
+   "help": "Build a part with 50 features",
+   "ms": 362.285318,
+   "peak_mb": 24.690688
+  },
+  "part_200": {
+   "help": "Build a part with 200 features",
+   "ms": 5731.660034,
+   "peak_mb": 38.178816
+  },
+  "edit_50": {
+   "help": "Edit a feature in the middle of 50",
+   "ms": 239.742252,
+   "peak_mb": 24.899584
+  },
+  "pick_edges": {
+   "help": "Find an edge by its faces on a part with 200 features",
+   "ms": 26.230536,
+   "peak_mb": 38.060032
+  },
+  "sketch_20": {
+   "help": "Solve a sketch with 20 constraints",
+   "ms": 0.302386,
+   "peak_mb": 15.409152
+  },
+  "sketch_100": {
+   "help": "Solve a sketch with 100 constraints",
+   "ms": 1.258737,
+   "peak_mb": 15.409152
+  },
+  "sketch_500": {
+   "help": "Solve a sketch with 500 constraints",
+   "ms": 5.896278,
+   "peak_mb": 15.409152
+  },
+  "save_50": {
+   "help": "Save a part with 50 features",
+   "ms": 26.505412,
+   "peak_mb": 37.044224
+  },
+  "open_50": {
+   "help": "Open a part with 50 features",
+   "ms": 94.239812,
+   "peak_mb": 36.16768
+  },
+  "step_export": {
+   "help": "Export a part with 50 features as STEP, and read it back",
+   "ms": 155.858792,
+   "peak_mb": 32.514048
+  },
+  "step_import": {
+   "help": "Import that STEP file",
+   "ms": 156.292394,
+   "peak_mb": 33.394688
+  },
+  "stl_export": {
+   "help": "Make triangles of a part with 50 features",
+   "ms": 104.210626,
+   "peak_mb": 35.995648
+  },
+  "picture": {
+   "help": "Draw a part with 50 features, with labels",
+   "ms": 178.916502,
+   "peak_mb": 135.675904
+  },
+  "find_edges": {
+   "help": "Search a part with 50 features for edges",
+   "ms": 2.751486,
+   "peak_mb": 24.772608
+  }
+ },
+ "sizes": {
+  "installed/vulcano": 42382632,
+  "installed/vulcano-worker": 38191728,
+  "module/base": 147334,
+  "module/commands": 868670,
+  "module/document": 3357112,
+  "module/geometry": 1177324,
+  "module/io": 273836,
+  "module/mcp": 1178218,
+  "module/perf": 129104,
+  "module/render": 154840,
+  "module/sketch": 604600
+ },
+ "build_seconds": {
+  "src/base/expression.cpp": 2.661,
+  "src/base/text.cpp": 1.124,
+  "src/base/base64.cpp": 0.485,
+  "src/base/files.cpp": 1.381,
+  "src/perf/perf.cpp": 1.421,
+  "src/base/process.cpp": 2.624,
+  "src/perf/perf_report.cpp": 3.265,
+  "src/sketch/profile.cpp": 3.69,
+  "src/sketch/sketch.cpp": 8.11,
+  "src/geometry/sweep.cpp": 3.493,
+  "src/geometry/geometry.cpp": 4.673,
+  "src/geometry/storage.cpp": 2.029,
+  "src/geometry/mesh.cpp": 5.281,
+  "src/sketch/split_solver.cpp": 13.772,
+  "src/geometry/naming.cpp": 4.539,
+  "src/geometry/check_boolean.cpp": 4.023,
+  "src/geometry/inspect.cpp": 5.283,
+  "src/render/png.cpp": 0.94,
+  "src/io/stl.cpp": 2.488,
+  "src/io/step.cpp": 5.863,
+  "src/document/scene.cpp": 3.314,
+  "src/render/render.cpp": 6.036,
+  "src/document/checks.cpp": 6.692,
+  "src/document/definitions.cpp": 11.739,
+  "src/document/query.cpp": 8.013,
+  "src/document/importing.cpp": 8.19,
+  "src/standards_pack.cpp": 0.025,
+  "src/document/sketches.cpp": 9.231,
+  "src/document/zip.cpp": 2.498,
+  "src/document/linked.cpp": 10.555,
+  "src/document/standards.cpp": 7.331,
+  "src/document/document.cpp": 19.323,
+  "src/mcp/access.cpp": 2.031,
+  "src/commands/session.cpp": 8.738,
+  "src/commands/journal.cpp": 8.251,
+  "src/commands/describe.cpp": 7.721,
+  "apps/worker/main.cpp": 5.193,
+  "src/mcp/server.cpp": 6.992,
+  "src/mcp/tools.cpp": 9.821,
+  "apps/bench/main.cpp": 6.505,
+  "apps/cli/main.cpp": 6.988
+ }
+}
