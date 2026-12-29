@@ -122,7 +122,8 @@ TEST_CASE("The M1 bracket is right", "[geometry]") {
 TEST_CASE("Every command runs, undoes, redoes and fails cleanly", "[commands]") {
     const char *start = R"([{"cmd":"box","name":"plate","size":[100,60,20]},{"cmd":"set_parameter","name":"free","value":"7 mm"},{"cmd":"set_parameter","name":"used","value":"5 mm"},
                             {"cmd":"hole","name":"first","diameter":"used","at":[20,20,20]},
-                            {"cmd":"sketch","name":"outline","shapes":[{"shape":"rectangle","corner":[40,20],"size":[30,30]}]}])";
+                            {"cmd":"sketch","name":"outline","shapes":[{"shape":"rectangle","corner":[40,20],"size":[30,30]}]},
+                            {"cmd":"set_check","name":"small","measure":"size","at_most":"2 * free + 100 mm"}])";
     const std::map<std::string, std::pair<const char *, const char *>> examples{
         {"box", {R"({"cmd":"box","size":[10,10,40]})", R"({"cmd":"box","size":[10,-10,40]})"}},
         {"cylinder", {R"({"cmd":"cylinder","diameter":10,"height":40,"centre":[50,30,0]})", R"({"cmd":"cylinder","diameter":10,"height":0})"}},
@@ -139,7 +140,9 @@ TEST_CASE("Every command runs, undoes, redoes and fails cleanly", "[commands]") 
         {"chamfer", {R"({"cmd":"chamfer","distance":2,"edges":[{"between":["plate/top","plate/left"]}]})", R"({"cmd":"chamfer","distance":45,"edges":[{"between":["plate/top","plate/left"]}]})"}},
         {"combine", {R"([{"cmd":"box","name":"lid","size":[10,10,40],"operation":"new"},{"cmd":"combine","body":"plate","tools":"lid"}])", R"({"cmd":"combine","body":"plate","tools":"plate"})"}},
         {"set_parameter", {R"({"cmd":"set_parameter","name":"used","value":"free + 1 mm"})", R"({"cmd":"set_parameter","name":"used","value":"used + 1 mm"})"}},
-        {"delete_parameter", {R"({"cmd":"delete_parameter","name":"free"})", R"({"cmd":"delete_parameter","name":"used"})"}},
+        {"delete_parameter", {R"([{"cmd":"delete_check","name":"small"},{"cmd":"delete_parameter","name":"free"}])", R"({"cmd":"delete_parameter","name":"used"})"}},
+        {"set_check", {R"({"cmd":"set_check","name":"small","measure":"volume","at_most":"0.2 * (100 mm) ^ 3"})", R"({"cmd":"set_check","name":"small","measure":"size"})"}},
+        {"delete_check", {R"({"cmd":"delete_check","name":"small"})", R"({"cmd":"delete_check","name":"smal"})"}},
         {"edit", {R"({"cmd":"edit","feature":"first","set":{"diameter":8,"depth":5}})", R"({"cmd":"edit","feature":"plate","set":{"size":[0,60,20]}})"}},
         {"delete", {R"({"cmd":"delete","feature":"first"})", R"({"cmd":"delete","feature":"second"})"}},
         {"part", {R"({"cmd":"part","number":"A-1","density":7850})", R"({"cmd":"part","density":-1})"}},

@@ -64,6 +64,12 @@ struct Body {
     geometry::Shape shape;
 };
 
+// A rule that the finished part must meet (feature DC-09). "args" are the values of "set_check" without the name.
+struct DesignCheck {
+    std::string name;
+    Json args;
+};
+
 // A part. Copies are cheap because shapes are shared, so undo simply keeps older copies.
 struct Document {
     std::string id; // given by the session, and the same for all versions of the document
@@ -71,6 +77,7 @@ struct Document {
     std::map<std::string, std::string> part; // number, title, material, density, revision, author
     std::vector<Parameter> parameters;
     std::vector<Feature> features;
+    std::vector<DesignCheck> checks;
     std::map<std::string, int> counters; // for automatic names; never reused, so a reference can't hit the wrong feature
     std::uint32_t next_id = 1;
 
@@ -85,6 +92,17 @@ struct Document {
 // All parameter values. Throws Error for unknown names, wrong units and circles.
 std::map<std::string, Quantity> parameter_values(const Document &document);
 ParameterLookup lookup_in(const std::map<std::string, Quantity> &values);
+
+// Throws Error if the values of a check don't fit together. Faces may still be missing.
+void validate_check(const Document &document, const DesignCheck &check);
+struct CheckResult {
+    std::string name;
+    bool good = false;
+    double value = 0;  // as measured: mm, mm2, mm3, kg or degrees. 0 if it could not be measured
+    std::string text;  // such as "The size in x is 120 mm, but may be at most 100 mm."
+};
+// Measures the finished part and compares it with all its design checks.
+std::vector<CheckResult> run_checks(const Document &document);
 
 // Calculates every feature whose result is missing or out of date, or only the first ones. Cuts that follow each other are
 // made in one operation.

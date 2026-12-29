@@ -93,6 +93,10 @@ Json upgraded(Json json) {
             json.erase("part"), json.erase("standards_profile");
             json["format_version"] = 2;
         }
+        if (json["format_version"] == 2) { // parts had no design checks
+            if (json.value("format", "") == "vulcano-part") json["checks"] = Json::array();
+            json["format_version"] = 3;
+        }
         return std::move(json);
     });
 }

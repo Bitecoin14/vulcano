@@ -6,6 +6,7 @@
 #include "importing.hpp"
 #include "linked.hpp"
 #include "perf.hpp"
+#include "scene.hpp"
 #include "sketches.hpp"
 #include "zip.hpp"
 
@@ -513,6 +514,8 @@ Json to_json(const Document &d, bool with_assets) {
     Json out = heading_json("vulcano-part", {d.id, d.part, d.standards});
     out["naming_version"] = 1; // improving the names of faces must not break references in older files
     out["parameters"] = std::move(parameters), out["features"] = std::move(features);
+    out["checks"] = Json::array();
+    for (const DesignCheck &c : d.checks) out["checks"].push_back({{"name", c.name}, {"args", c.args}});
     out["counters"] = d.counters, out["next_id"] = d.next_id;
     if (!assets.empty()) out["assets"] = std::move(assets);
     return out;
@@ -559,6 +562,13 @@ Document document_from_json(const Json &given, const std::map<std::string, std::
             }
             if (f.type == "sketch") arrange_sketch(d, f, f.args["shapes"].size(), false); // checks the names
             d.features.push_back(std::move(f));
+        }
+        std::set<std::string> check_names;
+        for (const Json &j : json.at("checks")) {
+            DesignCheck c{j.at("name").get<std::string>(), j.at("args")};
+            if (!is_valid_name(c.name) || !check_names.insert(c.name).second) throw Error("The name \"" + c.name + "\" is not allowed, or used twice.");
+            validate_check(d, c);
+            d.checks.push_back(std::move(c));
         }
         return d;
     } catch (const nlohmann::json::exception &e) {
@@ -640,6 +650,7 @@ void save(const Document &document, const std::filesystem::path &path) {
     for (const Feature &f : document.features)
         if (f.asset) entries.emplace_back(asset_name(f), f.asset->content);
     add_results(document, entries);
+    if (std::string picture = thumbnail(document); !picture.empty()) entries.emplace_back("thumbnail.png", std::move(picture));
     write_safely(path, zip(entries), true);
 }
 

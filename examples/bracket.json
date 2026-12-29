@@ -19,6 +19,10 @@
       "at": [[0, "edge", "height - 20 mm"], [0, "depth - edge", "height - 20 mm"]] },
 
     { "cmd": "fillet", "radius": 8, "edges": [{ "between": ["upright/right", "base/top"] }] },
-    { "cmd": "chamfer", "distance": 2, "edges": [{ "between": ["upright/right", "upright/top"] }] }
+    { "cmd": "chamfer", "distance": 2, "edges": [{ "between": ["upright/right", "upright/top"] }] },
+
+    { "cmd": "set_check", "name": "fits_the_printer", "measure": "size", "at_most": "200 mm" },
+    { "cmd": "set_check", "name": "one_piece", "measure": "solids", "equals": 1 },
+    { "cmd": "set_check", "name": "bolt_spacing", "measure": "spacing", "of": ["hole1.1/side", "hole1.2/side"], "equals": "30 mm" }
   ]
 }

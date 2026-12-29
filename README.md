@@ -6,8 +6,8 @@ An open-source parametric 3D CAD program for Windows and Linux: parts, assemblie
 Fast, compact, compatible with other programs, and easy for AI tools to use. Free for everyone, for any purpose: no paid version, no
 account, no internet needed.
 
-**Status:** early development, no release yet. A command-line program builds parts from a script, and reads and writes STEP and STL. There
-is no window yet. Drawings and assemblies come later, see the [plan](PLAN.md).
+**Status:** early development, no release yet. A command-line program builds parts from a script, draws pictures of them, and reads and
+writes STEP and STL. AI programs can use it through MCP. There is no window yet. Drawings and assemblies come later, see the [plan](PLAN.md).
 
 ## Example
 
@@ -25,6 +25,12 @@ vulcano run plate.json --step plate.step --save plate.vpart
 
 Every result is checked by separate code before it is saved, and an exported STEP file is read back and compared with the model.
 [More examples, and what works now](docs/M1-STATUS.md)
+
+## Use it with AI
+
+`vulcano mcp --allow <folder>` is a server for every AI program that supports MCP, including free ones on your own computer. The AI builds
+parts, measures and looks at them, and checks them against the sizes you asked for. It only reaches the folders you allow.
+[How to set it up](docs/M2-STATUS.md)
 
 ## Build
 

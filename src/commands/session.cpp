@@ -193,6 +193,21 @@ void Session::apply(Document &document, const Json &command, std::vector<std::ui
             each_expression(*find_definition(f.type), f.args, [&](const std::string &text) {
                 if (names_used(text).count(name) > 0) throw Error("\"" + f.name + "\" still uses the parameter \"" + name + "\".");
             });
+        for (const DesignCheck &c : document.checks)
+            each_expression(*find_definition("set_check"), c.args, [&](const std::string &text) {
+                if (names_used(text).count(name) > 0) throw Error("The design check \"" + c.name + "\" still uses the parameter \"" + name + "\".");
+            });
+    } else if (cmd == "set_check") {
+        DesignCheck check{args["name"].get<std::string>(), without(args, {"name"})};
+        validate_check(document, check);
+        const auto known = std::find_if(document.checks.begin(), document.checks.end(), [&](const DesignCheck &c) { return c.name == check.name; });
+        if (known == document.checks.end()) document.checks.push_back(std::move(check));
+        else *known = std::move(check);
+    } else if (cmd == "delete_check") {
+        const std::string name = args["name"].get<std::string>();
+        std::vector<std::string> names;
+        for (const DesignCheck &c : document.checks) names.push_back(c.name);
+        if (std::erase_if(document.checks, [&](const DesignCheck &c) { return c.name == name; }) == 0) throw Error("There is no design check called \"" + name + "\"." + did_you_mean(name, names));
     } else if (cmd == "part") {
         for (const auto &[key, value] : args.items()) {
             if (key == "density") {

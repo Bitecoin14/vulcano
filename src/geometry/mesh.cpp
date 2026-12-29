@@ -49,8 +49,11 @@ gp_XYZ closest_in_triangle(const gp_XYZ &p, const gp_XYZ &a, const gp_XYZ &b, co
 
 // Joins the meshes of the faces. Neighbouring faces share the points of the edge between them, so this doesn't have to compare
 // coordinates. Also measures how far the real surface is away from the triangles.
-MeshResult collect(const TopoDS_Shape &shape) {
+MeshResult collect(const TopoDS_Shape &shape, const naming::NamedShape &model) {
     MeshResult out;
+    std::map<std::string, std::uint32_t> numbers;
+    TopExp_Explorer named(model.shape, TopAbs_FACE); // "shape" is a copy, with the faces in the same order
+    std::vector<bool> seam;
     ShapeMap edges, vertices;
     TopExp::MapShapes(shape, TopAbs_EDGE, edges);
     TopExp::MapShapes(shape, TopAbs_VERTEX, vertices);
@@ -66,8 +69,12 @@ MeshResult collect(const TopoDS_Shape &shape) {
         if (id == none) id = add(BRep_Tool::Pnt(v));
         return id;
     };
-    for (TopExp_Explorer it(shape, TopAbs_FACE); it.More(); it.Next()) {
+    seam.resize(static_cast<std::size_t>(edges.Extent()) + 1);
+    for (TopExp_Explorer it(shape, TopAbs_FACE); it.More(); it.Next(), named.Next()) {
         const TopoDS_Face face = TopoDS::Face(it.Current());
+        const auto name = named.More() ? model.names.find(named.Current()) : model.names.end();
+        const auto [entry, fresh] = numbers.emplace(name == model.names.end() ? std::string() : name->second, static_cast<std::uint32_t>(out.names.size()));
+        if (fresh) out.names.push_back(entry->first);
         TopLoc_Location place;
         const Handle(Poly_Triangulation) mesh = BRep_Tool::Triangulation(face, place);
         if (mesh.IsNull()) throw Error("The kernel could not make triangles for one of the faces.");
@@ -83,7 +90,9 @@ MeshResult collect(const TopoDS_Shape &shape) {
                 const gp_Pnt2d a = curve->Value(from), b = curve->Value(to);
                 for (int k = 1; k <= line->NbNodes(); ++k) tips[line->Node(k)] = std::abs(a.X() - b.X()) > std::abs(a.Y() - b.Y()) ? 1 : 2;
             }
-            std::vector<std::uint32_t> &known = on_edge[static_cast<std::size_t>(edges.FindIndex(edge))];
+            const auto number = static_cast<std::size_t>(edges.FindIndex(edge));
+            if (BRep_Tool::Degenerated(edge) || BRep_Tool::IsClosed(edge, face)) seam[number] = true;
+            std::vector<std::uint32_t> &known = on_edge[number];
             const int n = line->NbNodes();
             if (known.empty()) {
                 TopoDS_Vertex first, last;
@@ -128,8 +137,11 @@ MeshResult collect(const TopoDS_Shape &shape) {
             }
             if (face.Orientation() == TopAbs_REVERSED) std::swap(t[1], t[2]);
             out.mesh.triangles.push_back(t);
+            out.face.push_back(entry->second);
         }
     }
+    for (std::size_t i = 0; i < on_edge.size(); ++i)
+        if (!seam[i] && on_edge[i].size() > 1) out.lines.push_back(std::move(on_edge[i]));
     return out;
 }
 
@@ -209,7 +221,7 @@ MeshResult make_mesh(const Shape &shape, const MeshQuality &quality) {
             p.MinSize = std::min(1e-3, wanted / 10);
             p.InParallel = false; // the same triangles in the same order every time
             const BRepMesh_IncrementalMesh mesher(copy, p);
-            MeshResult out = collect(copy);
+            MeshResult out = collect(copy, shape.get());
             const MeshMeasures m = measure(out.mesh);
             const bool close = out.deviation <= quality.tolerance;
             // Every point is at most "tolerance" away from the surface, so the volume can't differ by more than this.

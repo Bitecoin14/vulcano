@@ -111,6 +111,10 @@ void check_value(const Definition &d, const Param &p, const Json &v) {
     case Object:
         if (!v.is_object()) wrong(d, p, "an object, such as {\"radius\": 5}");
         break;
+    case Commands:
+        if (!v.is_array() || v.empty() || !std::all_of(v.begin(), v.end(), [](const Json &c) { return c.is_object() && c.contains("cmd") && c["cmd"].is_string(); }))
+            wrong(d, p, "a list of commands, such as [{\"cmd\": \"box\", \"size\": [40, 30, 10]}]");
+        break;
     case Point2:
         if (!v.is_array() || v.size() != 2 || !std::all_of(v.begin(), v.end(), is_value)) wrong(d, p, "[x, y] in the sketch");
         break;
@@ -224,6 +228,19 @@ const std::vector<Definition> &definitions() {
         {"set_parameter", "Creates or changes a named value that other dimensions can use.", false,
          {{"name", Name, true, "Name of the parameter."}, {"value", Value, true, "Number or expression with a unit, such as \"20 mm\" or \"width / 2\"."}}},
         {"delete_parameter", "Removes a parameter that nothing uses.", false, {{"name", Name, true, "Name of the parameter."}}},
+        {"set_check", "Creates or changes a design check: a rule that the finished part must meet, such as \"at most 200 mm long\". Checks are stored in the part and can be made before the geometry exists.", false,
+         {{"name", Name, true, "Name of the check."},
+          {"measure", Choice, true,
+           "What to measure. \"size\" is the longest side of the surrounding box, \"solids\" the number of separate pieces, \"overlap\" the volume that bodies have in common. \"distance\" is the shortest one between two faces or edges, "
+           "\"spacing\" the one between parallel planes or axes, such as two holes.",
+           {"size_x", "size_y", "size_z", "size", "volume", "area", "mass", "bodies", "solids", "faces", "overlap", "distance", "spacing", "angle", "length", "radius", "diameter"}},
+          {"of", Names, false, "Which face, or edge as \"face & face\". Two of them for distance, spacing and angle; one for length, radius, diameter, and if wanted for area."},
+          {"body", Name, false, "Only this body, instead of the whole part."},
+          {"equals", Value, false, "The wanted value. Lengths in mm, angles in degrees, mass in kg."},
+          {"at_least", Value, false, "The smallest allowed value."},
+          {"at_most", Value, false, "The largest allowed value."},
+          {"tolerance", Value, false, "Allowed difference for \"equals\". Default: 0.001 mm or degrees, 0.01% for area, volume and mass, and none for numbers of things."}}},
+        {"delete_check", "Removes a design check.", false, {{"name", Name, true, "Name of the check."}}},
         {"edit", "Changes a feature. Only what depends on it is calculated again.", false,
          {{"feature", Name, true, "Name of the feature."},
           {"item", Name, false, "For a sketch: name of the shape or constraint to change, such as a distance."},
@@ -291,6 +308,38 @@ const std::vector<Definition> &constraint_definitions() {
         size("diameter", "The diameter.", "Circles or arcs."),
     };
     return all;
+}
+
+Json example(const std::string &command) {
+    static const Json all = Json::parse(R"({
+        "box": {"size": ["40 mm", 30, 15], "corner": [30, 15, 20]},
+        "cylinder": {"diameter": 20, "height": 30, "centre": [50, 30, 0]},
+        "cone": {"diameter": 20, "top_diameter": 10, "height": 15, "centre": [50, 30, 20]},
+        "torus": {"diameter": 30, "thickness": 6, "centre": [50, 30, 20], "operation": "cut"},
+        "sphere": {"diameter": 16, "centre": [50, 30, 20], "operation": "cut"},
+        "hole": {"diameter": "8 mm", "at": [[15, 15, 20], [85, 15, 20]], "depth": 12},
+        "sketch": {"name": "slot", "plane": "plate/top", "shapes": [{"shape": "rectangle", "name": "r", "centre": [50, 30], "size": [40, 10]}], "constraints": [{"constraint": "distance", "of": "r_bottom", "value": "36 mm"}]},
+        "extrude": {"sketch": "outline", "distance": 30},
+        "revolve": {"sketch": "outline", "axis": "y_axis", "angle": 90},
+        "import": {"file": "bearing.step", "operation": "new"},
+        "draw": {"sketch": "outline", "shapes": [{"shape": "circle", "centre": [55, 35], "diameter": 8}]},
+        "fillet": {"radius": 3, "edges": [{"between": ["plate/top", "plate/left"]}]},
+        "chamfer": {"distance": 2, "edges": [{"face": "plate/top"}]},
+        "combine": {"body": "plate", "tools": ["lid"], "operation": "cut"},
+        "set_parameter": {"name": "width", "value": "100 mm"},
+        "delete_parameter": {"name": "width"},
+        "set_check": {"name": "fits_the_printer", "measure": "size", "at_most": "200 mm"},
+        "delete_check": {"name": "fits_the_printer"},
+        "edit": {"feature": "plate", "set": {"size": [120, 60, 20]}},
+        "delete": {"feature": "outline"},
+        "part": {"number": "A-1", "title": "Plate", "material": "S235JR", "density": 7850},
+        "undo": {},
+        "redo": {}
+    })");
+    if (!all.contains(command)) return nullptr;
+    Json out{{"cmd", command}};
+    out.update(all[command]);
+    return out;
 }
 
 const Definition *find_definition(const std::string &name) {
@@ -418,7 +467,16 @@ Json type_of(const Param &p) {
     case Point: return triple;
     case Point2: return {{"type", "array"}, {"items", value}, {"minItems", 2}, {"maxItems", 2}};
     case Points: return {{"anyOf", {triple, {{"type", "array"}, {"items", triple}, {"minItems", 1}}}}};
-    case Names: return {{"anyOf", {{{"type", "string"}}, {{"type", "array"}, {"items", {{"type", "string"}}}, {"minItems", 1}}}}};
+    case Names: {
+        Json name{{"type", "string"}};
+        if (!p.choices.empty()) name["enum"] = p.choices;
+        return {{"anyOf", {name, {{"type", "array"}, {"items", name}, {"minItems", 1}}}}};
+    }
+    case Commands: {
+        Json names = Json::array();
+        for (const Definition &c : definitions()) names.push_back(c.name);
+        return {{"type", "array"}, {"items", {{"type", "object"}, {"properties", {{"cmd", {{"type", "string"}, {"enum", names}}}}}, {"required", {"cmd"}}}}, {"minItems", 1}};
+    }
     case Edges: return {{"type", "array"}, {"items", {{"type", "object"}}}, {"minItems", 1}};
     case Object: return {{"type", "object"}};
     case Shapes:
@@ -434,9 +492,9 @@ Json type_of(const Param &p) {
     return {{"type", "string"}};
 }
 
-Json object_schema(const Definition &d, const char *key) {
-    Json properties = Json::object(), required = Json::array({key});
-    properties[key] = {{"const", d.name}};
+Json object_schema(const Definition &d, const char *key) { // "key" holds the name of the definition; without one, only the values
+    Json properties = Json::object(), required = Json::array();
+    if (key) properties[key] = {{"const", d.name}}, required.push_back(key);
     for (const Param &p : d.params) {
         Json q = type_of(p);
         const bool length = p.type == Length || p.type == Point || p.type == Points || p.type == Point2;
@@ -448,9 +506,11 @@ Json object_schema(const Definition &d, const char *key) {
 }
 } // namespace
 
+Json schema_of(const Definition &definition) { return object_schema(definition, nullptr); }
+
 Json schema() {
     Json commands = Json::array();
-    for (const Definition &d : definitions()) commands.push_back(object_schema(d, "cmd"));
+    for (const Definition &d : definitions()) commands.push_back(object_schema(d, "cmd")), commands.back()["examples"] = Json::array({example(d.name)});
     return {{"$schema", "https://json-schema.org/draft/2020-12/schema"}, {"title", "Commands"}, {"oneOf", commands}};
 }
 

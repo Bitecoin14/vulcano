@@ -1,7 +1,7 @@
-add_executable(cad_tests expression_test.cpp sketch_test.cpp commands_test.cpp solids_test.cpp exchange_test.cpp bodies_test.cpp files_test.cpp)
-target_link_libraries(cad_tests PRIVATE cad_commands cad_io Catch2::Catch2WithMain)
+add_executable(cad_tests expression_test.cpp sketch_test.cpp commands_test.cpp solids_test.cpp exchange_test.cpp bodies_test.cpp files_test.cpp checks_test.cpp pictures_test.cpp mcp_test.cpp)
+target_link_libraries(cad_tests PRIVATE cad_commands cad_io cad_mcp ZLIB::ZLIB Catch2::Catch2WithMain)
 add_dependencies(cad_tests cad_worker)
-foreach(part base sketch sketch-random geometry solids commands exchange exchange-damaged bodies files)
+foreach(part base sketch sketch-random geometry solids commands exchange exchange-damaged bodies files checks pictures mcp)
     add_test(NAME cad_${part} COMMAND cad_tests "[${part}]")
 endforeach()
 
@@ -23,5 +23,24 @@ set_tests_properties(cli_file_names PROPERTIES PASS_REGULAR_EXPRESSION "Pr√ºfst√
 set_tests_properties(cli_flange PROPERTIES PASS_REGULAR_EXPRESSION "Checks  all passed")
 set_tests_properties(cli_bracket PROPERTIES FIXTURES_SETUP bracket PASS_REGULAR_EXPRESSION "Checks  all passed")
 set_tests_properties(cli_check cli_convert_stl cli_convert_step cli_measure cli_profile_part PROPERTIES FIXTURES_REQUIRED bracket)
+
+# In the folder for temporary files, because virus scanners may protect pictures in personal folders from new programs.
+if(WIN32)
+    file(TO_CMAKE_PATH "$ENV{TEMP}/vulcano-test-pictures" pictures)
+else()
+    set(pictures ${work})
+endif()
+file(MAKE_DIRECTORY ${pictures})
+add_test(NAME cli_render COMMAND vulcano render ${work}/bracket.vpart ${pictures}/bracket.png --view iso --labels --dimensions)
+add_test(NAME cli_find COMMAND vulcano find ${work}/bracket.vpart "{\"what\": \"faces\", \"kind\": \"hole\", \"diameter\": \"bolt\"}")
+set_tests_properties(cli_render PROPERTIES FIXTURES_REQUIRED bracket PASS_REGULAR_EXPRESSION "hole1.1/side")
+set_tests_properties(cli_find PROPERTIES FIXTURES_REQUIRED bracket PASS_REGULAR_EXPRESSION "\"found\": 6")
+add_test(NAME cli_mcp COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:vulcano> -DWORK=${work}/mcp -P ${CMAKE_CURRENT_SOURCE_DIR}/mcp_stdio.cmake)
+
+# The tasks for AI models and their judge, without a model.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+    add_test(NAME cli_ai_tasks COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/scripts/ai_eval.py selftest --program $<TARGET_FILE:vulcano>)
+endif()
 
 add_test(NAME cad_architecture COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/architecture.cmake)

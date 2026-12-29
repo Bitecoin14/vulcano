@@ -5,7 +5,9 @@ M1 is the program without a window. What it must achieve is in [PLAN.md](../PLAN
 **Status on 2026-12-29: finished.** All planned features are written, and the complete tests pass on Windows and Linux with the same
 code. Both systems save the example parts with the same content, down to the last byte of the geometry; only the random `id` differs.
 
-The project is on [GitHub](https://github.com/Bitecoin14/vulcano) since 2026-12-29, and the CI workflow has just been switched on there.
+The project is on [GitHub](https://github.com/Bitecoin14/vulcano) since 2026-12-29. In the first run there, everything passed on Linux, and
+29 of 30 tests on Windows. The last one had found a real fault: a program that mostly waited for the disk counted as stuck, so an
+import from a slow drive could have been stopped by mistake. It is corrected together with M2.
 
 ## Try it
 
@@ -50,13 +52,13 @@ A script is a list of commands. Every length can be an expression with units:
 | DC-12 | Part data | Done |
 | IN-01 | Measure | Faces, edges, distances and angles |
 | IN-02, IN-03, ST-02 | Mass, validity, model checks | Done |
-| IO-01 | Native file | Zip with readable `model.json` and the finished shapes, see [FILE-FORMAT.md](FILE-FORMAT.md). The picture for file managers comes with rendering in M2 |
+| IO-01 | Native file | Zip with readable `model.json` and the finished shapes, see [FILE-FORMAT.md](FILE-FORMAT.md). Contains a small picture since M2 |
 | IO-02 | STEP | Export is always read back and compared. Import runs in a separate process, because damaged files can crash the kernel |
 | IO-03 | STL | Export checks the triangles and every body in the finished file. Import gives a mesh that can be measured, not cut |
 | ST-01 | Standards profile | Every document stores its editions. They come from `standards/iso/pack.json` and **nobody has checked them against the documents yet** |
 | AI-01, AI-02 | Schemas, command line | Done |
 | PF-01, PF-02 | Recorder, report | Done |
-| PF-03 | Heatmaps in CI | Written, first run on GitHub on 2026-12-29 |
+| PF-03 | Heatmaps in CI | Works on GitHub since 2026-12-29 |
 
 Assemblies and drawings have a file format and `vulcano check` finds broken links. The commands to edit them come in M5 and M6.
 
@@ -77,7 +79,7 @@ hundreds of damaged files; and recovers work from interrupted journals. A new co
 
 ## Speed
 
-`scripts/bench.py` runs 19 benchmarks, compares two builds, and draws heatmaps across commits.
+`scripts/bench.py` runs 21 benchmarks, compares two builds, and draws heatmaps across commits.
 
 | | Linux, before | Linux, now | Windows, now | Budget |
 |---|---|---|---|---|
@@ -102,5 +104,4 @@ is left, almost half is the check of each fillet's volume.
 
 ## Next steps
 
-1. M2: MCP server, pictures without a window, design checks.
-2. See the CI workflow pass on GitHub.
+M2 is described in [M2-STATUS.md](M2-STATUS.md).

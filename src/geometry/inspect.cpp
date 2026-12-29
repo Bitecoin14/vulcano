@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <numbers>
 #include <set>
 
@@ -20,7 +21,9 @@
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
 #include <GProp_GProps.hxx>
+#include <Geom2d_Curve.hxx>
 #include <TopExp.hxx>
+#include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Compound.hxx>
 #include <gp_Circ.hxx>
@@ -30,6 +33,7 @@
 #include <gp_Pln.hxx>
 #include <gp_Sphere.hxx>
 #include <gp_Torus.hxx>
+#include <gp_Vec.hxx>
 
 namespace cad::geometry {
 namespace {
@@ -120,12 +124,109 @@ Item describe(const Found &found) {
     return out;
 }
 
+// The outward normal of a face in the middle of one of its edges, and the direction from the edge into the face.
+bool look_from_edge(const TopoDS_Edge &edge, const TopoDS_Face &face, gp_Vec &normal, gp_Vec &inwards) {
+    double from = 0, to = 0;
+    const Handle(Geom2d_Curve) line = BRep_Tool::CurveOnSurface(edge, face, from, to);
+    if (line.IsNull()) return false;
+    const double middle = (from + to) / 2;
+    const gp_Pnt2d uv = line->Value(middle);
+    gp_Pnt p;
+    gp_Vec u, v, along;
+    BRepAdaptor_Surface(face).D1(uv.X(), uv.Y(), p, u, v);
+    normal = u.Crossed(v);
+    if (face.Orientation() == TopAbs_REVERSED) normal.Reverse();
+    BRepAdaptor_Curve(edge).D1(middle, p, along);
+    for (TopExp_Explorer it(face, TopAbs_EDGE); it.More(); it.Next()) {
+        if (!it.Current().IsSame(edge)) continue;
+        if (it.Current().Orientation() == TopAbs_REVERSED) along.Reverse();
+        break;
+    }
+    if (normal.Magnitude() < 1e-12 || along.Magnitude() < 1e-12) return false;
+    normal.Normalize();
+    inwards = normal.Crossed(along.Normalized()); // the face lies to the left of its edges, seen from outside
+    return true;
+}
+
+std::string corner_at(const TopoDS_Edge &edge, const TopoDS_Face &first, const TopoDS_Face &second) {
+    gp_Vec n1, n2, into1, into2;
+    if (!look_from_edge(edge, first, n1, into1) || !look_from_edge(edge, second, n2, into2)) return {};
+    if (n1.Crossed(n2).Magnitude() < 0.01 && n1.Dot(n2) > 0) return "smooth"; // less than about half a degree
+    return into1.Dot(n2) < 0 ? "outside" : "inside";
+}
+
+// "hole" or "shaft" for a cylinder that goes all the way round, otherwise nothing.
+std::string roundness(const TopoDS_Face &face) {
+    const BRepAdaptor_Surface surface(face);
+    if (surface.GetType() != GeomAbs_Cylinder || surface.LastUParameter() - surface.FirstUParameter() < 2 * std::numbers::pi - 1e-6) return {};
+    gp_Pnt p;
+    gp_Vec u, v;
+    surface.D1(surface.FirstUParameter(), (surface.FirstVParameter() + surface.LastVParameter()) / 2, p, u, v);
+    gp_Vec normal = u.Crossed(v), out(surface.Cylinder().Location(), p);
+    if (face.Orientation() == TopAbs_REVERSED) normal.Reverse();
+    const gp_Vec axis(surface.Cylinder().Axis().Direction());
+    out -= axis * out.Dot(axis);
+    return normal.Dot(out) < 0 ? "hole" : "shaft";
+}
+
 } // namespace
 
 Item inspect(const Shape &shape, const std::string &what) {
     perf::Zone zone(perf::Subsystem::Geometry);
     if (!shape) throw Error("There is no geometry to measure yet.");
     return guarded("Measuring", [&] { return describe(find(shape, what)); });
+}
+
+std::vector<Listed> list_faces(const Shape &shape) {
+    perf::Zone zone(perf::Subsystem::Geometry);
+    std::vector<Listed> out;
+    if (!shape) return out;
+    return guarded("Measuring", [&] {
+        const naming::NamedShape &model = shape.get();
+        ShapeMap faces;
+        TopExp::MapShapes(model.shape, TopAbs_FACE, faces);
+        std::vector<std::string> order;
+        std::map<std::string, std::vector<TopoDS_Shape>> pieces;
+        for (int i = 1; i <= faces.Extent(); ++i) {
+            const auto name = model.names.find(faces(i));
+            if (name == model.names.end()) continue;
+            std::vector<TopoDS_Shape> &list = pieces[name->second];
+            if (list.empty()) order.push_back(name->second);
+            list.push_back(faces(i));
+        }
+        for (const std::string &name : order) {
+            GProp_GProps all;
+            for (const TopoDS_Shape &face : pieces[name]) {
+                GProp_GProps p;
+                BRepGProp::SurfaceProperties(face, p, 1e-9);
+                all.Add(p);
+            }
+            out.push_back({{name}, describe({pieces[name], false}), plain(all.CentreOfMass().XYZ()), {}, roundness(TopoDS::Face(pieces[name][0]))});
+        }
+        return std::move(out);
+    });
+}
+
+std::vector<Listed> list_edges(const Shape &shape) {
+    perf::Zone zone(perf::Subsystem::Geometry);
+    std::vector<Listed> out;
+    if (!shape) return out;
+    return guarded("Measuring", [&] {
+        const naming::NamedShape &model = shape.get();
+        ShapeToShapes edges;
+        TopExp::MapShapesAndAncestors(model.shape, TopAbs_EDGE, TopAbs_FACE, edges);
+        for (int i = 1; i <= edges.Extent(); ++i) {
+            const TopoDS_Edge edge = TopoDS::Edge(edges.FindKey(i));
+            if (BRep_Tool::Degenerated(edge)) continue;
+            std::set<std::string> faces;
+            for (const TopoDS_Shape &face : edges.FindFromIndex(i))
+                if (const auto it = model.names.find(face); it != model.names.end()) faces.insert(it->second);
+            if (faces.size() != 2) continue;
+            const ShapeList &sides = edges.FindFromIndex(i);
+            out.push_back({{faces.begin(), faces.end()}, describe(edge, true), plain(naming::edge_position(edge).XYZ()), corner_at(edge, TopoDS::Face(sides.First()), TopoDS::Face(sides.Last())), {}});
+        }
+        return std::move(out);
+    });
 }
 
 Between inspect(const Shape &shape, const std::string &first, const std::string &second) {

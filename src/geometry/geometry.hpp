@@ -17,6 +17,8 @@ struct NamedShape;
 
 namespace cad::geometry {
 
+struct Measures;
+
 // A solid whose faces have names, such as "hole1/side". Never changes once made, so copies are cheap and threads can share it.
 class Shape {
 public:
@@ -26,7 +28,10 @@ public:
     const naming::NamedShape &get() const { return *data_; }
 
 private:
+    friend Measures measure(const Shape &shape);
+    struct Known; // what was already measured. Shared by all copies, because a shape never changes
     std::shared_ptr<const naming::NamedShape> data_;
+    std::shared_ptr<Known> known_;
 };
 
 // Face names: left/right (x), front/back (y), bottom/top (z).
@@ -70,6 +75,9 @@ BooleanResult cut(const Shape &base, const std::vector<Shape> &tools);
 Shape join(const Shape &base, const Shape &tool);
 Shape intersect(const Shape &base, const Shape &tool);
 
+// The volume that two bodies have in common (feature IN-04). 0 if they only touch.
+double overlap(const Shape &a, const Shape &b);
+
 // Edges between two faces. More than one can fit.
 std::vector<EdgeRef> edges_between(const Shape &shape, const std::string &face1, const std::string &face2);
 std::vector<EdgeRef> edges_of(const Shape &shape, const std::string &face);
@@ -104,7 +112,7 @@ struct Measures {
     Vec3 centre, low, high; // centre of mass, and the corners of the surrounding box
     int solids = 0, faces = 0, edges = 0;
 };
-Measures measure(const Shape &shape);
+Measures measure(const Shape &shape); // the same shape is only measured once
 
 struct Issue {
     bool error; // otherwise only a warning

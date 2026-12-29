@@ -1,0 +1,121 @@
+{
+  "about": "Fixed tasks for AI models, judged by design checks (feature AI-08). Run by hand with scripts/ai_eval.py and a free local model. 'solution' shows that a task can be solved and that the judge accepts it; models never see it. All limits were worked out by hand. x points right, y to the back, z up; 'holes' are measured from the corner with the smallest x, y and z.",
+  "tasks": [
+    {
+      "name": "plate",
+      "prompt": "Make a plate that is 120 mm long (x), 80 mm deep (y) and 10 mm thick (z). It has four through holes with a diameter of 6 mm. The centre of each hole is 10 mm away from the two nearest sides.",
+      "checks": [
+        {"measure": "size_x", "equals": 120}, {"measure": "size_y", "equals": 80}, {"measure": "size_z", "equals": 10}, {"measure": "solids", "equals": 1},
+        {"measure": "volume", "equals": "120 * 80 * 10 - 4 * pi * 3^2 * 10"}
+      ],
+      "holes": {"diameter": 6, "direction": "z", "at": [[10, 10], [110, 10], [10, 70], [110, 70]]},
+      "solution": [
+        {"cmd": "box", "name": "plate", "size": [120, 80, 10]},
+        {"cmd": "hole", "diameter": 6, "at": [[10, 10, 10], [110, 10, 10], [10, 70, 10], [110, 70, 10]]}
+      ]
+    },
+    {
+      "name": "bracket",
+      "prompt": "Design an angle bracket from two plates, both 10 mm thick and 60 mm deep (y). The lower plate lies flat and is 100 mm long (x). The upright plate stands at its left end, and the whole bracket is 60 mm high (z). The lower plate has four vertical through holes of 8 mm. Their centres are 30 mm and 85 mm from the left end, and 15 mm and 45 mm from the front. The inside corner between the plates has a fillet with a radius of 8 mm. The material is steel with a density of 7850 kg/m3.",
+      "checks": [
+        {"measure": "size_x", "equals": 100}, {"measure": "size_y", "equals": 60}, {"measure": "size_z", "equals": 60}, {"measure": "solids", "equals": 1},
+        {"measure": "volume", "equals": "100 * 60 * 10 + 10 * 60 * 50 - 4 * pi * 4^2 * 10 + (8^2 - pi * 8^2 / 4) * 60"},
+        {"measure": "mass", "equals": "7850 * 1e-9 * (90000 - 640 * pi + (64 - 16 * pi) * 60)", "tolerance": 0.0001}
+      ],
+      "holes": {"diameter": 8, "direction": "z", "at": [[30, 15], [85, 15], [30, 45], [85, 45]]},
+      "solution": [
+        {"cmd": "part", "density": 7850},
+        {"cmd": "box", "name": "base", "size": [100, 60, 10]},
+        {"cmd": "box", "name": "upright", "size": [10, 60, 60]},
+        {"cmd": "hole", "diameter": 8, "at": [[30, 15, 10], [85, 15, 10], [30, 45, 10], [85, 45, 10]]},
+        {"cmd": "fillet", "radius": 8, "edges": [{"between": ["base/top", "upright/right"]}]}
+      ]
+    },
+    {
+      "name": "flange",
+      "prompt": "Make a round flange with a diameter of 100 mm and a thickness of 12 mm, lying flat (its axis is vertical). It has a bore of 30 mm in the middle and six through holes of 9 mm, evenly spaced on a pitch circle with a diameter of 75 mm. The first hole lies exactly to the right (x) of the centre.",
+      "checks": [
+        {"measure": "size_x", "equals": 100}, {"measure": "size_y", "equals": 100}, {"measure": "size_z", "equals": 12}, {"measure": "solids", "equals": 1},
+        {"measure": "volume", "equals": "pi * (50^2 - 15^2 - 6 * 4.5^2) * 12"}
+      ],
+      "holes": {"diameter": 9, "direction": "z", "at": [[87.5, 50], [68.75, 82.47595264], [31.25, 82.47595264], [12.5, 50], [31.25, 17.52404736], [68.75, 17.52404736]]},
+      "solution": [
+        {"cmd": "cylinder", "name": "disc", "diameter": 100, "height": 12},
+        {"cmd": "hole", "name": "bore", "diameter": 30, "at": [0, 0, 12]},
+        {"cmd": "hole", "name": "bolts", "diameter": 9, "at": [[37.5, 0, 12], [18.75, "37.5 * sin(60 deg)", 12], [-18.75, "37.5 * sin(60 deg)", 12], [-37.5, 0, 12], [-18.75, "-37.5 * sin(60 deg)", 12], [18.75, "-37.5 * sin(60 deg)", 12]]}
+      ]
+    },
+    {
+      "name": "tray",
+      "prompt": "Make a tray: a block of 60 x 40 x 30 mm (x, y, z) that is hollowed out from the top. All four walls and the floor are 5 mm thick.",
+      "checks": [
+        {"measure": "size_x", "equals": 60}, {"measure": "size_y", "equals": 40}, {"measure": "size_z", "equals": 30}, {"measure": "solids", "equals": 1},
+        {"measure": "volume", "equals": "60 * 40 * 30 - 50 * 30 * 25"}, {"measure": "faces", "equals": 11}
+      ],
+      "solution": [
+        {"cmd": "box", "name": "block", "size": [60, 40, 30]},
+        {"cmd": "box", "name": "inside", "corner": [5, 5, 5], "size": [50, 30, 25], "operation": "cut"}
+      ]
+    },
+    {
+      "name": "rounded_block",
+      "prompt": "Make a block of 50 x 50 x 20 mm (x, y, z). Its four vertical edges are rounded with a radius of 8 mm, and a vertical hole of 20 mm goes through its centre.",
+      "checks": [
+        {"measure": "size_x", "equals": 50}, {"measure": "size_y", "equals": 50}, {"measure": "size_z", "equals": 20}, {"measure": "solids", "equals": 1},
+        {"measure": "volume", "equals": "50 * 50 * 20 - (4 - pi) * 8^2 * 20 - pi * 10^2 * 20"}, {"measure": "faces", "equals": 11}
+      ],
+      "holes": {"diameter": 20, "direction": "z", "at": [[25, 25]]},
+      "solution": [
+        {"cmd": "box", "name": "b", "size": [50, 50, 20]},
+        {"cmd": "fillet", "radius": 8, "edges": [{"between": ["b/left", "b/front"]}, {"between": ["b/left", "b/back"]}, {"between": ["b/right", "b/front"]}, {"between": ["b/right", "b/back"]}]},
+        {"cmd": "hole", "diameter": 20, "at": [25, 25, 20]}
+      ]
+    },
+    {
+      "name": "stepped_shaft",
+      "prompt": "Make a shaft that lies along x. The first 40 mm have a diameter of 20 mm, and the next 30 mm have a diameter of 12 mm. A hole of 5 mm goes 15 mm deep into the thin end, along the axis.",
+      "checks": [
+        {"measure": "size_x", "equals": 70}, {"measure": "size_y", "equals": 20}, {"measure": "size_z", "equals": 20}, {"measure": "solids", "equals": 1},
+        {"measure": "volume", "equals": "pi * (10^2 * 40 + 6^2 * 30 - 2.5^2 * 15)"}
+      ],
+      "solution": [
+        {"cmd": "cylinder", "name": "thick", "diameter": 20, "height": 40, "direction": "x"},
+        {"cmd": "cylinder", "name": "thin", "diameter": 12, "height": 70, "direction": "x"},
+        {"cmd": "hole", "diameter": 5, "depth": 15, "direction": "-x", "at": [70, 0, 0]}
+      ]
+    },
+    {
+      "name": "pin_in_plate",
+      "prompt": "Make two separate bodies. The first is a plate of 40 x 40 x 10 mm (x, y, z) with a vertical through hole of 10.2 mm in its centre. The second is a pin with a diameter of 10 mm and a length of 30 mm. It stands in the middle of the hole, and its lower end is level with the bottom of the plate. The two must not touch or overlap.",
+      "checks": [
+        {"measure": "bodies", "equals": 2}, {"measure": "overlap", "equals": 0}, {"measure": "size_x", "equals": 40}, {"measure": "size_y", "equals": 40}, {"measure": "size_z", "equals": 30},
+        {"measure": "volume", "equals": "40 * 40 * 10 - pi * 5.1^2 * 10 + pi * 5^2 * 30"}
+      ],
+      "holes": {"diameter": 10.2, "direction": "z", "at": [[20, 20]]},
+      "solution": [
+        {"cmd": "box", "name": "plate", "size": [40, 40, 10]},
+        {"cmd": "hole", "diameter": 10.2, "at": [20, 20, 10]},
+        {"cmd": "cylinder", "name": "pin", "diameter": 10, "height": 30, "centre": [20, 20, 0], "operation": "new"}
+      ]
+    },
+    {
+      "name": "change_a_part",
+      "prompt": "The open model is a plate with two holes. Make the plate 30 mm longer in x, without changing its depth and thickness. The holes must keep their distance from the nearest end. Make their diameter 9 mm.",
+      "start": [
+        {"cmd": "box", "name": "plate", "size": [100, 50, 8]},
+        {"cmd": "hole", "name": "left_hole", "diameter": 7, "at": [15, 25, 8]},
+        {"cmd": "hole", "name": "right_hole", "diameter": 7, "at": [85, 25, 8]}
+      ],
+      "checks": [
+        {"measure": "size_x", "equals": 130}, {"measure": "size_y", "equals": 50}, {"measure": "size_z", "equals": 8}, {"measure": "solids", "equals": 1},
+        {"measure": "volume", "equals": "130 * 50 * 8 - 2 * pi * 4.5^2 * 8"}
+      ],
+      "holes": {"diameter": 9, "direction": "z", "at": [[15, 25], [115, 25]]},
+      "solution": [
+        {"cmd": "edit", "feature": "plate", "set": {"size": [130, 50, 8]}},
+        {"cmd": "edit", "feature": "left_hole", "set": {"diameter": 9}},
+        {"cmd": "edit", "feature": "right_hole", "set": {"diameter": 9, "at": [115, 25, 8]}}
+      ]
+    }
+  ]
+}
