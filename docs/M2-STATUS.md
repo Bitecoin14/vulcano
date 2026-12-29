@@ -81,12 +81,15 @@ A part with 50 features, on the same computer. "Before" is the first version of 
 |---|---|---|---|
 | Search for edges | 81 ms | 2 ms | 3 ms |
 | Draw a picture with labels | 303 ms | 150 ms | 165 ms |
-| Save, now with a picture for file managers | 318 ms | 84 ms | 110 ms |
+| Save, now with a picture for file managers | 318 ms | 24 ms | 38 ms |
 
 The same volume was calculated again for every question. Now every shape remembers its measures.
 
-Compared with M1 (Linux, `scripts/bench.py`): saving takes 83 ms instead of 80 although it also draws a picture, and exports are faster,
+Compared with M1 (Linux, `scripts/bench.py`): saving takes 24 ms instead of 81 although it also draws a picture, and exports are faster,
 STEP by 36% and STL by 46%. Changing and building parts takes the same time as before.
+
+The first version of the preview looked harmless here, 83 ms instead of 80, but GitHub's machine measured 31% more. The mesh for it had
+used up everything that was saved elsewhere. The preview now uses larger steps on round faces, which can't be seen at its size.
 
 ## Tests
 

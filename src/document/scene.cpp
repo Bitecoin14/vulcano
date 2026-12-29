@@ -8,7 +8,7 @@
 
 namespace cad {
 
-std::vector<render::Object> scene(const Document &document, int pixels, const std::string &body) {
+std::vector<render::Object> scene(const Document &document, int pixels, const std::string &body, double angle) {
     std::vector<render::Object> out;
     std::vector<std::string> names;
     for (const Body &b : document.bodies()) {
@@ -16,7 +16,7 @@ std::vector<render::Object> scene(const Document &document, int pixels, const st
         if (!body.empty() && b.name != body) continue;
         const geometry::Measures m = geometry::measure(b.shape);
         const double size = std::hypot(m.high.x - m.low.x, m.high.y - m.low.y, m.high.z - m.low.z);
-        const geometry::MeshQuality quality{std::clamp(size / std::max(pixels, 100) / 2, 0.0001, 100.0)}; // half a pixel
+        const geometry::MeshQuality quality{std::clamp(size / std::max(pixels, 100) / 2, 0.0001, 100.0), angle}; // half a pixel
         out.push_back({b.name, std::make_shared<const geometry::MeshResult>(geometry::make_mesh(b.shape, quality)), m.low, m.high, true});
     }
     for (const Feature &f : document.features) {
@@ -39,7 +39,9 @@ std::string thumbnail(const Document &document) {
     try {
         render::Options options;
         options.width = options.height = 256, options.axes = false;
-        return render::png(render::draw(scene(document, options.width), options).picture);
+        // Half a pixel is accurate enough at this size. Fine steps around every small hole would take most of the time for saving.
+        constexpr double steps = 0.8;
+        return render::png(render::draw(scene(document, options.width, "", steps), options).picture);
     } catch (const Error &) {
         return {}; // a missing picture must never prevent saving
     }
