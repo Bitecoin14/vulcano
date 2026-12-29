@@ -1,0 +1,147 @@
+{
+ "commit": "352c755",
+ "time": 1798561795,
+ "system": "Linux",
+ "results": {
+  "join_box": {
+   "help": "Join a box",
+   "ms": 4.623994,
+   "peak_mb": 20.123648
+  },
+  "hole_1": {
+   "help": "Drill a hole",
+   "ms": 2.178528,
+   "peak_mb": 19.320832
+  },
+  "holes_200": {
+   "help": "Drill 200 holes at once",
+   "ms": 229.684629,
+   "peak_mb": 44.158976
+  },
+  "cut_torus": {
+   "help": "Cut a ring out of a sphere",
+   "ms": 5.087174,
+   "peak_mb": 18.65728
+  },
+  "fillet_1": {
+   "help": "Round one edge",
+   "ms": 3.664109,
+   "peak_mb": 18.132992
+  },
+  "fillet_50": {
+   "help": "Round the edges of a face with 50 holes",
+   "ms": 101.27276,
+   "peak_mb": 28.09856
+  },
+  "part_10": {
+   "help": "Build a part with 10 features",
+   "ms": 24.830689,
+   "peak_mb": 21.868544
+  },
+  "part_50": {
+   "help": "Build a part with 50 features",
+   "ms": 388.558151,
+   "peak_mb": 24.117248
+  },
+  "part_200": {
+   "help": "Build a part with 200 features",
+   "ms": 5950.043287,
+   "peak_mb": 37.859328
+  },
+  "edit_50": {
+   "help": "Edit a feature in the middle of 50",
+   "ms": 259.332217,
+   "peak_mb": 24.502272
+  },
+  "pick_edges": {
+   "help": "Find an edge by its faces on a part with 200 features",
+   "ms": 38.016138,
+   "peak_mb": 37.412864
+  },
+  "sketch_20": {
+   "help": "Solve a sketch with 20 constraints",
+   "ms": 0.407129,
+   "peak_mb": 15.294464
+  },
+  "sketch_100": {
+   "help": "Solve a sketch with 100 constraints",
+   "ms": 1.80279,
+   "peak_mb": 15.294464
+  },
+  "sketch_500": {
+   "help": "Solve a sketch with 500 constraints",
+   "ms": 8.857927,
+   "peak_mb": 15.294464
+  },
+  "save_50": {
+   "help": "Save a part with 50 features",
+   "ms": 99.46182,
+   "peak_mb": 24.907776
+  },
+  "open_50": {
+   "help": "Open a part with 50 features",
+   "ms": 95.546092,
+   "peak_mb": 25.104384
+  },
+  "step_export": {
+   "help": "Export a part with 50 features as STEP, and read it back",
+   "ms": 272.800654,
+   "peak_mb": 32.088064
+  },
+  "step_import": {
+   "help": "Import that STEP file",
+   "ms": 179.012991,
+   "peak_mb": 32.989184
+  },
+  "stl_export": {
+   "help": "Make triangles of a part with 50 features",
+   "ms": 256.830923,
+   "peak_mb": 35.602432
+  }
+ },
+ "sizes": {
+  "installed/vulcano": 41639880,
+  "installed/vulcano-worker": 38118496,
+  "module/base": 143652,
+  "module/commands": 651144,
+  "module/document": 2605592,
+  "module/geometry": 1105026,
+  "module/io": 271844,
+  "module/perf": 72332,
+  "module/sketch": 604600
+ },
+ "build_seconds": {
+  "src/base/expression.cpp": 4.416,
+  "src/base/text.cpp": 2.334,
+  "src/base/base64.cpp": 0.784,
+  "src/base/files.cpp": 2.19,
+  "src/base/process.cpp": 4.342,
+  "src/perf/perf_report.cpp": 3.703,
+  "src/perf/perf.cpp": 4.051,
+  "src/sketch/profile.cpp": 4.05,
+  "src/sketch/sketch.cpp": 13.207,
+  "src/geometry/storage.cpp": 4.668,
+  "src/geometry/sweep.cpp": 7.064,
+  "src/geometry/mesh.cpp": 10.359,
+  "src/geometry/geometry.cpp": 11.798,
+  "src/geometry/naming.cpp": 6.489,
+  "src/geometry/inspect.cpp": 7.832,
+  "src/geometry/check_boolean.cpp": 6.9,
+  "src/io/stl.cpp": 5.209,
+  "src/sketch/split_solver.cpp": 24.707,
+  "src/io/step.cpp": 10.204,
+  "src/document/definitions.cpp": 14.324,
+  "src/document/zip.cpp": 2.94,
+  "src/standards_pack.cpp": 0.036,
+  "src/document/importing.cpp": 11.496,
+  "src/document/sketches.cpp": 14.564,
+  "src/document/standards.cpp": 10.342,
+  "apps/worker/main.cpp": 7.776,
+  "src/document/linked.cpp": 18.437,
+  "src/document/document.cpp": 23.606,
+  "src/commands/journal.cpp": 8.539,
+  "src/commands/session.cpp": 10.49,
+  "apps/bench/main.cpp": 7.943,
+  "apps/cli/main.cpp": 8.183
+ }
+}
