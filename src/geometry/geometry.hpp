@@ -93,6 +93,8 @@ struct Bevel {
 Shape chamfer(const Shape &shape, const std::vector<EdgeRef> &edges, const Bevel &bevel, const std::string &name);
 // About how much memory it needs, in bytes.
 std::size_t memory(const Shape &shape);
+// The same for each of these, but without the parts that one before it has as well. Shapes that come from each other share most of them.
+std::vector<std::size_t> own_memory(const std::vector<Shape> &shapes);
 
 // A finished shape as bytes, with the names of its faces. Only the same version of the kernel should read it again.
 struct Stored {

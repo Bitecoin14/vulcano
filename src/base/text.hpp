@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Small helpers for the texts that the user reads.
 #pragma once
 #include <string>
 #include <vector>

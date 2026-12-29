@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Zip archives in memory. Our files are zip archives, so that everybody can look inside with ordinary programs.
 #pragma once
 #include <map>
 #include <string>

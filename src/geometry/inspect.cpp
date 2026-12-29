@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Finds faces and edges by name, and asks the kernel what they are. A name can stand for several pieces, because a cut can divide a
+// face. They are then measured together.
 #include "inspect.hpp"
 
 #include "error.hpp"
@@ -43,6 +46,7 @@ struct Found {
     bool edges = false;
 };
 
+// All pieces with this name. "a & b" means the edges between two faces, anything else is a face.
 Found find(const Shape &shape, const std::string &what) {
     const naming::NamedShape &model = shape.get();
     const std::vector<std::string> names = face_names(shape);

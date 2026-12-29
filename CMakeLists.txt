@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(vulcano VERSION 0.2.0 LANGUAGES CXX)
 
-option(CAD_GUI "Build the prototypes that need Qt" OFF)
+option(CAD_GUI "Build the window, which needs Qt" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

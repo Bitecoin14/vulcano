@@ -40,6 +40,10 @@ summary, not the source itself.
 | Tracy | 0.15.1 | BSD-3 | Use, profiling builds only |
 | Manifold | 4.0.0 | Apache-2.0 | Later, for mesh editing |
 | SolveSpace solver | 3.3 | GPL-3.0 | Not used: licence |
+| Netgen | 6.2.2401 (vcpkg and Ubuntu); 6.2.2604 is newest | LGPL-2.1 | Proposed for M8, only in a program of its own |
+| Gmsh | 4.15.2 (vcpkg) | GPL, although the registry says LGPL | Not built in: licence. We write files for it |
+| CGNS | 4.5.1 (vcpkg) | Zlib | Later, if users ask; needs HDF5 |
+| CalculiX, OpenFOAM, SU2 | - | GPL, GPL-3.0, LGPL-2.1 | Separate programs that the user installs (M9) |
 | libdxfrw, dxflib | - | GPL-2.0-or-later; GPL (dxflib search only) | Not used: licence |
 | fastmcpp, mcpp, others | - | - | Not used: community projects, some labelled beta; our needs are small |
 
@@ -140,6 +144,8 @@ for proving that a drawing is completely dimensioned. The patents need a legal l
 [drawing validation patent](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8087004) · [2026 drawing audit paper](https://bura.brunel.ac.uk/bitstream/2438/33835/2/FullText.pdf)
 
 Standards sources are in [STANDARDS.md](STANDARDS.md).
+
+**Analysis:** the sources are in [M8.md](M8.md) and [M9.md](M9.md).
 
 **Performance tools:** [Tracy](https://github.com/wolfpld/tracy) · [samply](https://github.com/mstange/samply) ·
 [Hotspot and heaptrack](https://www.kdab.com/c-cpp-profiling-tools/) · [RenderDoc](https://github.com/baldurk/renderdoc) ·

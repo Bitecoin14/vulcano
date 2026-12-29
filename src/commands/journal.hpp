@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// What protects unsaved work from a crash.
 #pragma once
 #include "definitions.hpp"
 
@@ -12,14 +14,17 @@ namespace cad {
 // a step without a mark is one that never finished.
 class Journal {
 public:
-    Journal(const std::filesystem::path &path, const Json &document);
+    // unsaved: the document itself is not in any file yet, so it is worth recovering even without a step.
+    Journal(const std::filesystem::path &path, const Json &document, bool unsaved = false);
     void begin(const Json &commands);
     void end(bool applied);
     void remove();
     const std::filesystem::path &path() const { return path_; }
+    bool broken() const { return broken_; } // a line could not be written, so later ones would be useless
 
     struct Content {
         Json document;           // the model at the start
+        bool unsaved = false;
         std::vector<Json> steps; // those that were applied
         Json unfinished;         // null, or the step that was running
     };
@@ -31,6 +36,7 @@ private:
         void operator()(std::FILE *f) const { std::fclose(f); }
     };
     std::filesystem::path path_;
+    bool broken_ = false;
     std::unique_ptr<std::FILE, Close> file_;
 };
 

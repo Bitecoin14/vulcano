@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// A parser that calculates while it reads, without building a tree first. Each function handles one level of precedence and calls
+// the next one: sum, product, sign, power, atom. Every value carries its unit along, so "5 mm + 3 deg" is refused where it happens.
 #include "expression.hpp"
 
 #include "error.hpp"

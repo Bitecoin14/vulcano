@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// The table of all commands, followed by the functions that work with it. The help texts are read by people in the window and by AI
+// programs, so they must make sense without the code.
 #include "definitions.hpp"
 
 #include "error.hpp"
@@ -51,6 +54,7 @@ Json axis(const std::string &text) {
     return nullptr;
 }
 
+// One case for each type of value. Each message shows an example of what would be right, because AI programs learn from it too.
 void check_value(const Definition &d, const Param &p, const Json &v) {
     switch (p.type) {
     case Length:
@@ -226,7 +230,7 @@ const std::vector<Definition> &definitions() {
           {"keep", Flag, false, "Keep the other bodies as well. Default: false."},
           kName}},
         {"set_parameter", "Creates or changes a named value that other dimensions can use.", false,
-         {{"name", Name, true, "Name of the parameter."}, {"value", Value, true, "Number or expression with a unit, such as \"20 mm\" or \"width / 2\"."}}},
+         {{"name", Name, true, "Name of the parameter."}, {"value", Value, true, "Number or expression with a unit, such as \"20 mm\", \"width / 2\" or \"width - 12 mm\". A length needs its unit here and in sums: \"20\" is a plain number and can't be added to a length."}}},
         {"delete_parameter", "Removes a parameter that nothing uses.", false, {{"name", Name, true, "Name of the parameter."}}},
         {"set_check", "Creates or changes a design check: a rule that the finished part must meet, such as \"at most 200 mm long\". Checks are stored in the part and can be made before the geometry exists.", false,
          {{"name", Name, true, "Name of the check."},
@@ -360,6 +364,8 @@ void validate(const Definition &definition, const Json &args) {
         if (p.required && !args.contains(p.name)) throw Error(quoted(definition.name) + " needs " + quoted(p.name) + ": " + p.help);
 }
 
+// Also gives every value one form, so that nobody else has to deal with variants: a single name becomes a list, a single point a
+// list of points, and "-z" becomes [0, 0, -1].
 Json resolve(const Definition &definition, const Json &args, const ParameterLookup &lookup) {
     const auto value = [&](const Json &v, const std::string &what, ParamType type) {
         const Quantity q = v.is_string() ? evaluate(v.get_ref<const std::string &>(), lookup) : Quantity{v.get<double>(), 0, 0};
@@ -453,6 +459,7 @@ void each_expression(const Definition &definition, const Json &args, const std::
 namespace {
 Json object_schema(const Definition &d, const char *key);
 
+// The JSON Schema of one value. It must never refuse what check_value accepts.
 Json type_of(const Param &p) {
     const Json value{{"type", {"number", "string"}}};
     const Json triple{{"type", "array"}, {"items", value}, {"minItems", 3}, {"maxItems", 3}};

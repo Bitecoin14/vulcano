@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Bytes as text (Base64), so that a file can stand inside JSON.
 #pragma once
 #include <string>
 

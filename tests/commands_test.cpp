@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Basic shapes against formulas, and every command: it runs, can be undone and redone, and a wrong one changes nothing.
 #include "error.hpp"
 #include "inspect.hpp"
 #include "perf.hpp"

@@ -86,6 +86,8 @@ cannot decide and ask the user to confirm, rather than guess.
   STEP File Analyzer, which checks them against the CAx-IF recommended practices. NIST notes that it does not cover every aspect.
 - **STL has no units.** The program warns about this and recommends 3MF, now ISO/IEC 25422:2025.
 - **Meshes** made for printing are approximations; the deviation used is always shown.
+- **Meshes for analysis** (M8) are separate ones, with limits for their quality from a named source. Values of materials (M9) are typed in or come
+  with a source. A calculated test is no approval, and says so.
 
 ## 5. Standards for version 1.0
 

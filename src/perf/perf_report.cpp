@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// The page is one HTML file: the style, the empty page and the script are fixed texts below, and to_html puts the numbers between
+// them. The browser draws the heatmaps. summarise does the same calculation here, for programs.
 #include "perf_report.hpp"
 
 #include <algorithm>
@@ -123,19 +126,48 @@ std::string to_html(const std::vector<Event> &events, std::string_view title, co
     return page + kStyle + "</head><body>" + kBody + data + kScript + "</body></html>\n";
 }
 
-Summary summarise(const std::vector<Event> &events, const std::map<std::uint32_t, std::string> &feature_names) {
+int heat_level(double share) { return share <= 0 ? 0 : std::min(7, 1 + static_cast<int>(share * 7 * 0.9999)); }
+
+// Goes through the events in the order of time and calls visit(event, the one around it or null).
+template <class F> static std::vector<const Event *> nested(const std::vector<Event> &events, F &&visit) {
     std::vector<const Event *> order;
     for (const Event &e : events) order.push_back(&e);
     std::sort(order.begin(), order.end(), [](const Event *a, const Event *b) { return a->start_ns != b->start_ns ? a->start_ns < b->start_ns : a->duration_ns > b->duration_ns; });
     std::map<std::uint16_t, std::vector<const Event *>> open; // for every thread, the operations that are running
-    std::map<const Event *, double> own;
     for (const Event *e : order) {
         auto &stack = open[e->thread];
         while (!stack.empty() && stack.back()->start_ns + stack.back()->duration_ns <= e->start_ns) stack.pop_back();
-        if (!stack.empty()) own[stack.back()] -= static_cast<double>(e->duration_ns) / 1e6;
-        own[e] += static_cast<double>(e->duration_ns) / 1e6;
+        visit(*e, stack.empty() ? nullptr : stack.back());
         stack.push_back(e);
     }
+    return order;
+}
+
+std::vector<std::vector<double>> activity(const std::vector<Event> &events, std::uint64_t from_ns, std::uint64_t slice_ns, std::size_t slices) {
+    std::vector<std::vector<double>> out(kSubsystemNames.size(), std::vector<double>(slices));
+    const std::uint64_t end = from_ns + slice_ns * slices;
+    const auto add = [&](Subsystem row, const Event &e, double sign) {
+        const std::uint64_t first = std::max(e.start_ns, from_ns), last = std::min(e.start_ns + e.duration_ns, end);
+        for (std::uint64_t at = first; at < last;) {
+            const std::size_t slice = (at - from_ns) / slice_ns;
+            const std::uint64_t next = std::min(last, from_ns + (slice + 1) * slice_ns);
+            out[static_cast<std::size_t>(row)][slice] += sign * static_cast<double>(next - at) / 1e6;
+            at = next;
+        }
+    };
+    nested(events, [&](const Event &e, const Event *around) {
+        add(e.subsystem, e, 1);
+        if (around) add(around->subsystem, e, -1);
+    });
+    return out;
+}
+
+Summary summarise(const std::vector<Event> &events, const std::map<std::uint32_t, std::string> &feature_names) {
+    std::map<const Event *, double> own;
+    const std::vector<const Event *> order = nested(events, [&](const Event &e, const Event *around) {
+        if (around) own[around] -= static_cast<double>(e.duration_ns) / 1e6;
+        own[&e] += static_cast<double>(e.duration_ns) / 1e6;
+    });
     std::map<std::string, Cost> subsystems, features;
     Summary out;
     for (const Event *e : order) {

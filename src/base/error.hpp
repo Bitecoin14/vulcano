@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// The exception for everything that the user should be told. Used in the whole program.
 #pragma once
 #include <stdexcept>
 

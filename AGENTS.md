@@ -1,6 +1,7 @@
 # Working on this project
 
-Notes for people and AI agents who change the code.
+Notes for people and AI agents who change the code. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the program works and what
+happens where.
 
 ## Build and test
 
@@ -11,7 +12,12 @@ scripts\build.ps1               # Windows: the same (about 5 minutes the first t
 
 Faster while working: `cmake --build ~/build/linux --target vulcano cad_tests`, then `ctest --test-dir ~/build/linux -R "^cad_|^cli_"` (a second).
 
+The window has its own presets, `windows-gui` and `linux-gui`, and its own tests: `ctest -R "^gui_"`, which need a screen or `xvfb-run`.
+`VULCANO_PICTURES=<folder>` keeps pictures of what they saw. Look at them after changing something visible.
+
 ## Where things are
+
+Every folder has a README that explains each file in it.
 
 | Folder | Contents |
 |---|---|
@@ -20,16 +26,17 @@ Faster while working: `cmake --build ~/build/linux --target vulcano cad_tests`, 
 | `src/sketch` | Solving sketches and finding their outlines. No OCCT |
 | `src/geometry` | The only place for modelling with OCCT: shapes with named faces, booleans, fillets, meshes, measuring, checks |
 | `src/document` | Command definitions, parts, parameters, features, bodies, file formats ([FILE-FORMAT.md](docs/FILE-FORMAT.md)) |
-| `src/render` | Pictures without a window or graphics card, and PNG files. No OCCT |
+| `src/render` | Pictures without a window or graphics card, and PNG files, without OCCT. `view.cpp` is the 3D view of the window, with OCCT and OpenGL |
 | `src/commands` | Running commands, undo, journal, describing a model |
 | `src/mcp` | The server for AI programs: protocol, tools, permissions |
 | `src/io` | STEP and STL |
 | `apps/cli` | The `vulcano` program |
+| `apps/gui` | The window, with Qt. It sends the same commands as scripts and AI, and has no modelling code of its own |
 | `apps/worker` | `vulcano-worker`, which reads STEP files so that a damaged one can't crash `vulcano` |
 | `apps/bench` | Benchmarks, run by `scripts/bench.py` |
 | `standards` | The standards packs: editions, and later values and rules |
 | `tests` | Tests for `src`, and in `tests/ai` the tasks for AI models |
-| `prototypes` | M0 experiments with their measurements. Kept as tests of the risky parts |
+| `prototypes` | Experiments with their measurements (M0, M3.1). Kept as tests of the risky parts |
 | `third_party` | FreeCAD's two solvers. **Never change these files** |
 
 ## Rules
@@ -48,7 +55,12 @@ Faster while working: `cmake --build ~/build/linux --target vulcano cad_tests`, 
   failing example to `tests/commands_test.cpp`. `example()` in `definitions.cpp` needs one that AI programs can copy.
 - **New tool for AI:** `src/mcp/tools.cpp`. A file name from outside must go through `Access::check`, also inside commands.
 - **Measure before optimising:** `vulcano profile script.json report.html`, and `scripts/bench.py` to compare two builds. On Windows, ignore the
-  first run after a build; it is much slower. If new programs don't start at all, look at the virus scanner first.
+  first run after a build; it is much slower. Windows also moves programs without a window to slow cores, and only `bench.py` prevents that.
+  If new programs don't start at all, look at the virus scanner first.
+- **Explain what you add:** a new file begins with a comment that says what it is for, and gets a line in the README of its folder. If you
+  change how something works, change its README and docs/ARCHITECTURE.md too. The test `cad_architecture` finds missing explanations,
+  dead links and names that no longer exist, but not sentences that have become wrong.
 - **Test on both systems** before calling something finished.
 
-Status: [docs/M1-STATUS.md](docs/M1-STATUS.md), [docs/M2-STATUS.md](docs/M2-STATUS.md). Plan: [PLAN.md](PLAN.md).
+Status: [docs/M1-STATUS.md](docs/M1-STATUS.md), [docs/M2-STATUS.md](docs/M2-STATUS.md), [docs/M3-STATUS.md](docs/M3-STATUS.md),
+[docs/M3.1-STATUS.md](docs/M3.1-STATUS.md). Plan: [PLAN.md](PLAN.md).

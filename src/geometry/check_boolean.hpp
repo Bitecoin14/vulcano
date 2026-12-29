@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Finds wrong results of cuts, joins and intersections. The kernel sometimes returns them without any warning, see
+// docs/M0-RESULTS.md.
 #pragma once
 #include <string>
 #include <vector>

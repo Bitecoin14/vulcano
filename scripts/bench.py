@@ -8,27 +8,60 @@ bench.py compare old.json new.json
     Prints a table. Ends with 1 if something got more than 10% slower or a budget is exceeded.
 bench.py report --history DIR --out report.html
     Heatmaps of the last 50 results in a folder.
+bench.py window --program PATH/vulcano-gui [--part FILE.vpart] [--cores N] [--out result.json]
+    Drives the real window, without anybody touching it, and compares it with the limits. Needs a screen. Ends with 1 if one is exceeded.
+    --cores 2 stands for an old laptop: only the last 2 processor cores may be used, which are the slowest ones where cores differ.
 """
 import argparse
 import json
+import os
 import pathlib
 import platform
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 
 WARN, FAIL = 0.05, 0.10
 NOISE_MS = 0.05  # differences below this are never reported
 INSTALLED_MB = 150  # docs/plan/PERFORMANCE.md; counts the programs and libraries that would be installed
+WINDOW = [  # docs/plan/PERFORMANCE.md and docs/plan/UI.md
+    ("Start to usable window", "ms", 1500, lambda r: r["start_ms"]),
+    ("Memory, empty part", "MB", 200, lambda r: r["empty_part_mb"]),
+    ("Highlight under the mouse", "ms", 16, lambda r: r["highlight"]["p95_ms"]),
+    ("One picture while turning", "ms", 1000 / 60, lambda r: r["turning"]["p95_ms"]),
+    ("Preview after a change", "ms", 100, lambda r: r["preview"]["median_ms"]),
+    ("Opening the heatmaps", "ms", 100, lambda r: r["heatmaps_first_ms"]),
+    ("Pictures while nothing happens", "", 0, lambda r: r["pictures_while_idle"]),
+    ("Growth over 100 more panels", "MB", 10, lambda r: r["after_every_50_panels_mb"][3] - r["after_every_50_panels_mb"][1]),
+]
 EXE = ".exe" if platform.system() == "Windows" else ""
 
 
+def full_speed(process):
+    """Windows moves programs without a visible window to the economical cores of the processor, where they take twice as long, and not
+    always. This asks for the fast ones. Other systems, and versions of Windows without this function, need nothing."""
+    if platform.system() != "Windows":
+        return
+    import ctypes
+
+    class PowerThrottling(ctypes.Structure):  # PROCESS_POWER_THROTTLING_STATE
+        _fields_ = [("version", ctypes.c_ulong), ("control", ctypes.c_ulong), ("state", ctypes.c_ulong)]
+
+    set_information = ctypes.windll.kernel32.SetProcessInformation
+    set_information.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong]
+    wish = PowerThrottling(1, 1, 0)  # version 1; we decide about the speed (1); and it is not to be lowered (0)
+    set_information(int(process._handle), 4, ctypes.byref(wish), ctypes.sizeof(wish))  # 4: ProcessPowerThrottling
+
+
 def run(build, name):
-    done = subprocess.run([str(build / "bin" / ("vulcano-bench" + EXE)), "run", name], capture_output=True, text=True, timeout=600)
-    if done.returncode:
-        sys.exit(f"The benchmark {name} failed in {build}: {done.stderr.strip() or 'code ' + str(done.returncode)}")
-    return json.loads(done.stdout)
+    with subprocess.Popen([str(build / "bin" / ("vulcano-bench" + EXE)), "run", name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
+        full_speed(process)
+        out, err = process.communicate(timeout=600)
+    if process.returncode:
+        sys.exit(f"The benchmark {name} failed in {build}: {err.strip() or 'code ' + str(process.returncode)}")
+    return json.loads(out)
 
 
 def sizes(build):
@@ -124,6 +157,45 @@ def compare(args):
     return 1 if failed else 0
 
 
+def use_cores(count):
+    """For this program and those that it starts."""
+    last = range(max(0, os.cpu_count() - count), os.cpu_count())
+    if platform.system() != "Windows":
+        return os.sched_setaffinity(0, last)
+    import ctypes
+
+    kernel = ctypes.windll.kernel32
+    kernel.GetCurrentProcess.restype = ctypes.c_void_p
+    kernel.SetProcessAffinityMask.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+    if not kernel.SetProcessAffinityMask(kernel.GetCurrentProcess(), sum(1 << i for i in last)):
+        sys.exit("Windows did not allow to limit the processor cores.")
+
+
+def window(args):
+    if args.cores:
+        use_cores(args.cores)
+    program = [str(pathlib.Path(args.program).resolve()), "--measure"]
+    runs = []
+    with tempfile.TemporaryDirectory() as folder:
+        out = pathlib.Path(folder) / "result.json"
+        for _ in range(4):
+            subprocess.run([*program, str(out), *([args.part] if args.part else [])], check=True, timeout=120)
+            runs.append(json.loads(out.read_text(encoding="utf-8")))
+    runs = runs[1:]  # the first start after a build is much slower on Windows, because the virus scanner looks at the program
+    if args.out:
+        pathlib.Path(args.out).write_text(json.dumps(runs, indent=1) + "\n", encoding="utf-8")
+    print(f"{runs[0]['graphics']}, {runs[0].get('triangles', 0)} triangles. The middle of three runs counts, because one alone can hit a slow moment.\n")
+    print("| | Now | Lowest to highest | Limit | |\n|---|---|---|---|---|")
+    failed = 0
+    for name, unit, limit, value in WINDOW:
+        if name.startswith("Preview") and "preview" not in runs[0]:
+            continue
+        values = sorted(value(r) for r in runs)
+        failed += values[1] > limit
+        print(f"| {name} | {values[1]:.4g} {unit} | {values[0]:.4g} to {values[2]:.4g} | {limit:.4g} {unit} | {'**too much**' if values[1] > limit else 'good'} |")
+    return 1 if failed else 0
+
+
 def report(args):
     files = [json.loads(p.read_text(encoding="utf-8")) for p in pathlib.Path(args.history).glob("*.json")]
     files = sorted(files, key=lambda d: (d["time"], d["commit"]))[-50:]
@@ -145,8 +217,10 @@ def main():
     c.add_argument("old"), c.add_argument("new")
     r = sub.add_parser("report")
     r.add_argument("--history", required=True), r.add_argument("--out", required=True)
+    w = sub.add_parser("window")
+    w.add_argument("--program", required=True), w.add_argument("--part"), w.add_argument("--cores", type=int), w.add_argument("--out")
     args = parser.parse_args()
-    return {"measure": measure, "compare": compare, "report": report}[args.what](args) or 0
+    return {"measure": measure, "compare": compare, "report": report, "window": window}[args.what](args) or 0
 
 
 if __name__ == "__main__":

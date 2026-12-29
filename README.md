@@ -7,7 +7,8 @@ Fast, compact, compatible with other programs, and easy for AI tools to use. Fre
 account, no internet needed.
 
 **Status:** early development, no release yet. A command-line program builds parts from a script, draws pictures of them, and reads and
-writes STEP and STL. AI programs can use it through MCP. There is no window yet. Drawings and assemblies come later, see the [plan](PLAN.md).
+writes STEP and STL. AI programs can use it through MCP. A first [window](docs/M3-STATUS.md) works, but can't
+draw sketches yet. Drawings and assemblies come later, see the [plan](PLAN.md).
 
 ## Example
 
@@ -39,14 +40,17 @@ parts, measures and looks at them, and checks them against the sizes you asked f
 | Windows 10 or 11 | Visual Studio with C++ (the free Community edition is enough), or its Build Tools, and [vcpkg](https://github.com/microsoft/vcpkg) in `C:\src\vcpkg` | `scripts\build.ps1` |
 | Ubuntu 24.04 | `sudo scripts/setup-ubuntu.sh $USER` once, which installs the compiler and vcpkg | `mkdir -p ~/build && scripts/build.sh linux` |
 
-The first build also builds the libraries, which takes 15 to 30 minutes or more. After that, it takes a few minutes.
+The first build also builds the libraries, which takes 15 to 30 minutes or more. After that, it takes a few minutes. This makes the
+command-line program. For the window as well, use `scripts\build.ps1 -Preset windows-gui` or `scripts/build.sh linux-gui`.
 
 ## Documents
 
 - [Plan](PLAN.md), [features](docs/plan/FEATURES.md) and [user interface](docs/plan/UI.md)
 - [Standards](docs/plan/STANDARDS.md), [performance](docs/plan/PERFORMANCE.md), [file format](docs/FILE-FORMAT.md) and [research](docs/plan/RESEARCH.md)
 - [Results of the prototypes](docs/M0-RESULTS.md)
-- [How the code is organised](AGENTS.md), for people and AI tools
+- **[How Vulcano works](docs/ARCHITECTURE.md): what happens where, step by step.** Every folder also has a README that explains its files,
+  starting with [src](src/README.md) and [apps](apps/README.md)
+- [Rules for changing the code](AGENTS.md), for people and AI tools
 - [How to contribute](CONTRIBUTING.md), [security](SECURITY.md) and [code of conduct](CODE_OF_CONDUCT.md)
 
 ## Licence

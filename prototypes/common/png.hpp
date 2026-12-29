@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Writes pictures as PNG files, for the prototypes that draw something.
 #pragma once
 #include <cstdint>
 #include <filesystem>

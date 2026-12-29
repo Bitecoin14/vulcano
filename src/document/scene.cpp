@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Chooses how fine the triangles must be: at most half a pixel away from the real surface.
 #include "scene.hpp"
 
 #include "error.hpp"

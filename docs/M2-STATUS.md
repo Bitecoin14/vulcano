@@ -3,9 +3,9 @@
 M2 lets AI programs build and check parts. What it must achieve is in [PLAN.md](../PLAN.md), section 11: *an AI client builds a
 dimensioned bracket from text, passes its checks and recovers from a failed step.*
 
-**Status on 2026-12-29: all planned features are written, and the tests pass on Windows and Linux.** One thing is open: a real AI model
-has not used it yet. In the test for the milestone, a script plays the part of the AI. It makes three mistakes on purpose, reads the
-messages, corrects them and passes its seven checks. How well real models do is what `scripts/ai_eval.py` measures, see below.
+**Status on 2026-12-29: all planned features are written, and the tests pass on Windows and Linux.** In
+the automatic test for the milestone, a script plays the part of the AI: it makes three mistakes on purpose, reads the messages, corrects
+them and passes its seven checks. A real model, Claude Sonnet 5.6, solved all 17 tasks in `scripts/ai_eval.py`, see below.
 
 ## Connect an AI program
 
@@ -99,15 +99,31 @@ allowed folders (`..`, links, similar names, device names, and files named insid
 
 ## How well do AI models do?
 
-`tests/ai/tasks.json` has eight tasks, such as "make a flange with six holes". The checks were worked out by hand, and the model never
-sees them. With a free model on your own computer, for example with [Ollama](https://ollama.com):
+`tests/ai/tasks.json` has 17 tasks, such as "make a flange with six holes". The checks were worked out by hand, and the model never sees
+them. Some tasks change a parameter afterwards and check the part again.
+
+| Model | Effort | Attempts passed |
+|---|---|---|
+| Claude Sonnet 5.6, through Claude Code, 2026-12-29 | medium | 34 of 34, two per task |
+
+So few attempts can't show small weaknesses, and free models have not been measured yet. Vulcano refused
+3 calls. In two of them, a length and a plain number were mixed in a sum, such as "60 - 1.5 * spacing". The help texts now explain this,
+but it has not been measured whether that helps.
+
+With a free model on your own computer, for example with [Ollama](https://ollama.com):
 
 ```
 python scripts/ai_eval.py run --program build/windows/bin/vulcano.exe --model <name>
 ```
 
-It refuses to send anything to another computer. `selftest` checks the tasks and the judge without a model, and is part of the tests.
-**No model has been measured yet.**
+This refuses to send anything to another computer. With Claude Code and a Claude plan:
+
+```
+python scripts/ai_eval.py claude --program build/windows/bin/vulcano.exe
+```
+
+This sends the tasks and the parts made for them to Anthropic, and uses up some of the plan's allowance. Nobody needs it to build or use
+Vulcano. `selftest` checks the tasks and the judge without a model, and is part of the tests.
 
 ## Known problems
 
@@ -119,4 +135,4 @@ It refuses to send anything to another computer. `selftest` checks the tasks and
 ## Next steps
 
 1. Measure one or two free models with `ai_eval.py`, and improve texts and tools where they fail.
-2. M3: the window. Nothing of it is written yet.
+2. M3: the window, see [M3-STATUS.md](M3-STATUS.md).

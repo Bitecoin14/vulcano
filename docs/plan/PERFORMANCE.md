@@ -19,6 +19,7 @@ There are three layers:
 | **Feature heatmap** (PF-05) | Feature tree coloured by rebuild time, memory or triangle count | Which step makes my part slow? |
 | **Activity heatmap** (PF-06) | Subsystems (rows) against time (columns) | What is the program doing now? |
 | **Model heatmap** (PF-07) | Faces of the 3D model coloured by meshing time or triangle count | Which area is heavy? |
+| **Analysis** (M8, M9) | Quality of the mesh on the part; time of each step of a test; memory of mesher and solver. Only while a test is open | Where is the mesh poor, and what takes so long? |
 | **Memory map** | Blocks sized by use: shapes, meshes, cache, undo, graphics | Where did the memory go? |
 
 Subsystem rows: interface, commands, sketch solver, booleans, fillets, other geometry, naming, meshing, rendering,
@@ -86,6 +87,11 @@ Starting targets, to be corrected with real measurements in M0. The reference ma
 | Memory, 500 components of 50 kinds | 350 MB |
 | Download / installed size | 60 MB / 150 MB |
 | AI `describe_model` on a 50-feature part | 50 ms |
+
+Limits for drawing sketches, the new part tools and the heatmaps in the window are in [M3.1.md](M3.1.md), section 10.
+
+**Analysis (M8, M9) has a limit of zero while it isn't used:** start, memory, editing, saving and file size stay the same within the noise of the
+measurement, at most 1%. The benchmark `without_analysis` checks it with every change. Its own goals are in [M8.md](M8.md) and [M9.md](M9.md).
 
 ## 3. CI heatmaps
 

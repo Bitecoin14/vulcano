@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Our own files: saving, opening, older versions, links between files, and recovery after a crash.
 #include "error.hpp"
 #include "linked.hpp"
 #include "session.hpp"
@@ -7,6 +9,10 @@
 #include <algorithm>
 #include <fstream>
 #include <random>
+#ifdef __linux__
+#include <csignal>
+#include <sys/resource.h>
+#endif
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
@@ -257,6 +263,34 @@ TEST_CASE("Work survives a crash", "[files]") {
     s.close_journal();
     CHECK_FALSE(fs::exists(file));
     CHECK_THROWS_AS(Session::recover(file, report), Error);
+}
+
+TEST_CASE("Work goes on when the journal can't be written", "[files]") {
+    const Folder folder;
+    Session s = sample();
+    CHECK_THROWS_AS(s.start_journal(folder.path / "missing" / "journal"), Error);
+    CHECK(s.run(Json::parse(R"({"cmd":"box","size":[5,5,40]})")).ok);
+
+    s.start_journal(folder.path / "journal", true);
+    CHECK(Journal::read(folder.path / "journal").unsaved);
+    CHECK(s.saved().empty());
+    CHECK_FALSE(Journal::read(folder.path / "journal").unsaved);
+#ifdef __linux__
+    // A full disk: files may not grow beyond what the journal has now.
+    rlimit before{};
+    getrlimit(RLIMIT_FSIZE, &before);
+    const auto old = std::signal(SIGXFSZ, SIG_IGN);
+    const rlimit full{fs::file_size(folder.path / "journal"), before.rlim_max};
+    setrlimit(RLIMIT_FSIZE, &full);
+    const Outcome first = s.run(Json::parse(R"({"cmd":"box","size":[5,5,41]})")), second = s.run(Json::parse(R"({"cmd":"box","size":[5,5,42]})"));
+    setrlimit(RLIMIT_FSIZE, &before);
+    std::signal(SIGXFSZ, old);
+    CHECK(first.ok);
+    REQUIRE(first.warnings.size() == 1);
+    CHECK_THAT(first.warnings[0], ContainsSubstring("Save your work now") && ContainsSubstring("disk may be full"));
+    CHECK(second.ok);
+    CHECK(second.warnings.empty()); // said once
+#endif
 }
 
 TEST_CASE("STEP files contain the same part", "[files]") {

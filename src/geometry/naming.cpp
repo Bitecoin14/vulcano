@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// carry_names passes names on from the old faces to the new ones after an operation. make_ref describes an edge by the names around
+// it, and resolve finds the edge that still fits this description.
 #include "naming.hpp"
 #include "occt_types.hpp"
 

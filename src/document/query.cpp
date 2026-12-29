@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Lists all faces or edges, and takes away what doesn't fit one condition after the other. If nothing is left, it says which
+// condition removed the last ones. Every edge comes with the text that picks exactly this one in a fillet.
 #include "query.hpp"
 
 #include "error.hpp"
@@ -76,6 +79,8 @@ const Definition &query_definition() {
     return all;
 }
 
+// In this order: checks the names in the query, lists everything, applies one condition after the other ("keep"), sorts, and
+// describes what is left. Names are checked first, because a wrong name and "nothing found" need different answers.
 Json find_geometry(const Document &document, const Json &given) {
     if (!given.is_object()) throw Error("A query must look like {\"what\": \"edges\", ...}.");
     validate(query_definition(), given);
@@ -131,7 +136,7 @@ Json find_geometry(const Document &document, const Json &given) {
     keep("face", [&](const Entry &e) {
         return std::all_of(q["face"].begin(), q["face"].end(), [&](const Json &f) { return std::find(e.what.faces.begin(), e.what.faces.end(), f.get<std::string>()) != e.what.faces.end(); });
     });
-    keep("kind", [&](const Entry &e) { 
+    keep("kind", [&](const Entry &e) {
         const std::string kind = q["kind"];
         return kind == "hole" || kind == "shaft" ? e.what.round == kind : e.what.item.kind == kinds().at(kind);
     });

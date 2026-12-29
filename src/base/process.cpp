@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Both systems need code of their own: first Windows, then Linux. Windows limits the other program from outside with a job object,
+// which also ends it if this program ends. On Linux the other program does both itself in be_a_worker.
 #include "process.hpp"
 
 #include "files.hpp"
@@ -10,7 +13,9 @@
 #else
 #include <chrono>
 #include <csignal>
+#include <fstream>
 #include <spawn.h>
+#include <sstream>
 #include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
@@ -98,6 +103,19 @@ std::uint64_t peak_memory() {
     return K32GetProcessMemoryInfo(GetCurrentProcess(), &m, sizeof m) ? m.PeakWorkingSetSize : 0;
 }
 
+std::uint64_t used_memory() {
+    PROCESS_MEMORY_COUNTERS m{};
+    return K32GetProcessMemoryInfo(GetCurrentProcess(), &m, sizeof m) ? m.WorkingSetSize : 0;
+}
+
+double process_age() {
+    FILETIME started{}, unused{}, now{};
+    if (!GetProcessTimes(GetCurrentProcess(), &started, &unused, &unused, &unused)) return 0;
+    GetSystemTimePreciseAsFileTime(&now);
+    const auto ticks = [](const FILETIME &t) { return (std::uint64_t{t.dwHighDateTime} << 32) | t.dwLowDateTime; };
+    return static_cast<double>(ticks(now) - ticks(started)) / 1e7;
+}
+
 #else
 
 ProcessResult run_process(const std::filesystem::path &program, const std::vector<std::string> &arguments, const Limits &limits) {
@@ -144,6 +162,23 @@ std::filesystem::path program_folder() {
 std::uint64_t peak_memory() {
     rusage usage{};
     return getrusage(RUSAGE_SELF, &usage) == 0 ? static_cast<std::uint64_t>(usage.ru_maxrss) * 1024 : 0;
+}
+
+std::uint64_t used_memory() {
+    std::uint64_t all = 0, resident = 0; // in pages
+    std::ifstream("/proc/self/statm") >> all >> resident;
+    return resident * static_cast<std::uint64_t>(sysconf(_SC_PAGESIZE));
+}
+
+double process_age() {
+    // Field 22 is the start in ticks since the computer started. The name in field 2 may contain spaces.
+    std::string all, field;
+    std::getline(std::ifstream("/proc/self/stat"), all);
+    std::istringstream rest(all.substr(all.rfind(')') + 1));
+    for (int i = 3; i <= 22; ++i) rest >> field;
+    timespec now{};
+    clock_gettime(CLOCK_BOOTTIME, &now);
+    return static_cast<double>(now.tv_sec) + static_cast<double>(now.tv_nsec) / 1e9 - std::stod(field) / static_cast<double>(sysconf(_SC_CLK_TCK));
 }
 
 #endif

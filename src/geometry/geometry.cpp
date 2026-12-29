@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Basic shapes, booleans, fillets, chamfers, measuring and checking. The pattern is always the same: call the kernel, pass the
+// names of the faces on, and check the result with another method before anyone gets it.
 #include "geometry.hpp"
 
 #include "check_boolean.hpp"
@@ -395,11 +398,23 @@ Shape chamfer(const Shape &shape, const std::vector<EdgeRef> &edges, const Bevel
     return change_edges(shape, edges, bevel, name, false);
 }
 
-std::size_t memory(const Shape &shape) {
-    // Rough averages for OCCT's faces, edges and vertices with their curves, surfaces and names. Free-form surfaces need more.
-    if (!shape) return 0;
-    const TopoDS_Shape &s = shape.get().shape;
-    return static_cast<std::size_t>(count(s, TopAbs_FACE)) * 1500 + static_cast<std::size_t>(count(s, TopAbs_EDGE)) * 1200 + static_cast<std::size_t>(count(s, TopAbs_VERTEX)) * 300;
+std::size_t memory(const Shape &shape) { return own_memory({shape})[0]; }
+
+std::vector<std::size_t> own_memory(const std::vector<Shape> &shapes) {
+    std::vector<std::size_t> out;
+    ShapeMap seen;
+    for (const Shape &shape : shapes) {
+        std::size_t bytes = 0;
+        // Rough averages for OCCT's faces, edges and vertices with their curves, surfaces and names. Free-form surfaces need more.
+        for (const auto &[type, each] : {std::pair{TopAbs_FACE, 1500}, std::pair{TopAbs_EDGE, 1200}, std::pair{TopAbs_VERTEX, 300}}) {
+            if (!shape) break;
+            const int before = seen.Extent();
+            TopExp::MapShapes(shape.get().shape, type, seen);
+            bytes += static_cast<std::size_t>(seen.Extent() - before) * static_cast<std::size_t>(each);
+        }
+        out.push_back(bytes);
+    }
+    return out;
 }
 
 std::vector<std::string> face_names(const Shape &shape) {

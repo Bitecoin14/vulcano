@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Starting another program with limits, and what this program itself uses. Needed because STEP files are read in vulcano-worker.
 #pragma once
 #include <cstdint>
 #include <filesystem>
@@ -27,5 +29,7 @@ void be_a_worker(std::uint64_t memory);
 
 std::filesystem::path program_folder(); // where the running program lies
 std::uint64_t peak_memory();             // of this process so far, in bytes
+double process_age();                    // seconds since this process was started
+std::uint64_t used_memory();             // of this process now, in bytes. 0 if the system doesn't say
 
 } // namespace cad

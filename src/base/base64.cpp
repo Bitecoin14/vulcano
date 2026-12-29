@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Three bytes become four characters with 6 bits each. "=" fills up the end.
 #include "base64.hpp"
 
 #include "error.hpp"

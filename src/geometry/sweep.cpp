@@ -58,6 +58,9 @@ struct FlatFace {
     std::vector<std::pair<TopoDS_Edge, std::string>> edges; // with the names of the sketch lines
 };
 
+// Lifts an outline from the plane of the sketch into space. Neighbours share their corner, and "edges" remembers which line of the
+// sketch became which edge, because the faces are named after them. Ends that don't meet exactly get a corner that is large enough
+// for the gap.
 TopoDS_Wire make_wire(const Frame &frame, const Loop &loop, std::vector<std::pair<TopoDS_Edge, std::string>> &edges) {
     BRepBuilderAPI_MakeWire wire;
     const auto circle = [&](const Edge &e) { return gp_Circ(gp_Ax2(lift(frame, e.centre), gp_Dir(e.left_turn ? vector(frame.normal) : -vector(frame.normal)), gp_Dir(vector(frame.x))), e.radius); };

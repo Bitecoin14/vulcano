@@ -1,7 +1,9 @@
 # Feature definitions
 
 Each feature has a permanent ID for issues, tests and commits. Milestones are defined in [PLAN.md](../../PLAN.md).
-Version 1.0 is everything from M1 to M7. Standards are listed with editions in [STANDARDS.md](STANDARDS.md).
+Version 1.0 is everything from M1 to M7. M8 and M9 add analysis after it. Standards are listed with editions in [STANDARDS.md](STANDARDS.md).
+
+[M3.1.md](M3.1.md) contains what is still missing from M3, and moved SM-11, SM-12, slot and polygon of SK-11 (all M7) and UI-09 (M4) forward.
 
 **A feature is done when** it has: a command with schema and example; undo and redo; tests for success and failure;
 clear error messages; a performance zone; user documentation; and, from M2, it works through the AI interface. From M3 it
@@ -21,7 +23,7 @@ also works in the GUI. Anything that appears on a drawing also needs its standar
 | SK-08 | Sketch editing | Trim, extend, split, offset, mirror, corner fillet and chamfer | M3 |
 | SK-09 | Construction geometry | Reference lines that do not form profiles | M3 |
 | SK-10 | Projection | Use existing edges in a sketch, linked by stable name | M3 |
-| SK-11 | More shapes | Slot, polygon, ellipse, spline | M7 |
+| SK-11 | More shapes | Slot and polygon (M3.1); ellipse and spline (M7) | M3.1, M7 |
 | SK-12 | Text | Text outlines for engraving, with the font recorded | M7 |
 | SK-13 | Sketch patterns | Linear and circular | M7 |
 
@@ -39,8 +41,8 @@ also works in the GUI. Anything that appears on a drawing also needs its standar
 | SM-08 | Hole | Simple, counterbore, countersink; typed sizes first; standard sizes to ISO 273 once the document is available | M3 |
 | SM-09 | Reference geometry | Planes, axes and points from existing geometry | M3 |
 | SM-10 | Multiple bodies | Several solids in one part, each named and coloured | M3 |
-| SM-11 | Shell | Hollow a body, with open faces and wall thickness | M7 |
-| SM-12 | Patterns and mirror | Linear, circular and mirror, for features and bodies | M7 |
+| SM-11 | Shell | Hollow a body, with open faces and wall thickness | M3.1 |
+| SM-12 | Patterns and mirror | Linear, circular and mirror, for features and bodies | M3.1 |
 | SM-13 | Sweep | Profile along a path | M7 |
 | SM-14 | Loft | Between two or more profiles | M7 |
 | SM-15 | Draft | Tapered faces for moulding | M7 |
@@ -71,6 +73,7 @@ also works in the GUI. Anything that appears on a drawing also needs its standar
 | DC-09 | Design checks | Rules stored in the model, such as size, volume, distance or number of solids; wall thickness follows IN-05 | M2 |
 | DC-10 | Folder format | Unzipped form for git | M4 |
 | DC-12 | Part data | Number, name, material, revision, author; fills the title block and parts list | M1 |
+| DC-13 | Named areas | A name for faces or bodies, such as "inlet" or "bolt holes", found again after changes. Used for colours, files, AI and later analysis | M4 |
 | DC-11 | Configurations | Named parameter sets, such as small, medium and large | M7 |
 
 ## Viewing and interface (UI)
@@ -85,7 +88,7 @@ also works in the GUI. Anything that appears on a drawing also needs its standar
 | UI-06 | Live preview | See the result before confirming | M3 |
 | UI-07 | Error display | Failed feature highlighted, with cause and suggested fix | M3 |
 | UI-08 | Shortcuts and themes | Editable shortcuts; light and dark | M3 |
-| UI-09 | Section view | Cut the view with a plane without changing the model | M4 |
+| UI-09 | Section view | Cut the view with a plane without changing the model | M3.1 |
 | UI-10 | Accessibility and translation | Keyboard use, scaling and colour-blind-safe palettes from M3; translations in M4 | M4 |
 | UI-11 | Start page | New, open, recent files with pictures, examples, and one question about mouse controls | M3 |
 | UI-12 | Suggested tools | Up to 5 tools that fit the selection, next to it; can be switched off | M3 |
@@ -112,7 +115,7 @@ also works in the GUI. Anything that appears on a drawing also needs its standar
 | IO-01 | Native file | Save and open, with version migration | M1 |
 | IO-02 | STEP | Import and export geometry | M1 |
 | IO-03 | STL | Import as mesh; export with quality control | M1 |
-| IO-04 | STEP extras | Names, colours and structure | M4 |
+| IO-04 | STEP extras | Names (also of faces and areas), colours and structure | M4 |
 | IO-05 | 3MF | Import and export with units and colours | M4 |
 | IO-06 | DXF and SVG | Import into sketches; export sketches and flat faces | M4 |
 | IO-07 | IGES, BREP, OBJ, glTF | Import and export | M4 |
@@ -120,6 +123,8 @@ also works in the GUI. Anything that appears on a drawing also needs its standar
 | IO-09 | Import report | What was read, repaired, skipped or lost | M4 |
 | IO-10 | Batch conversion | Convert many files from the command line | M4 |
 
+| IO-14 | Names in triangle files | STL and OBJ with one block for each named area; read back with their names | M4 |
+| IO-15 | Units on export | For files that can't say their unit: mm, m or inch, converted and shown again after saving | M4 |
 | IO-11 | PDF | Drawings as vector PDF at true scale with fonts included; archive version (PDF/A) | M5 |
 | IO-12 | Assemblies in STEP | Import and export with structure, positions and names | M6 |
 | IO-13 | Tolerances in STEP | Machine-readable tolerances and datums (AP242) | M7 |
@@ -192,6 +197,34 @@ also works in the GUI. Anything that appears on a drawing also needs its standar
 | ST-09 | Conformity report | Rules, editions, results and exceptions, as PDF and JSON | M5 |
 | ST-10 | Edition upgrade | Shows what a new edition would change; nothing altered automatically | M5 |
 
+## Analysis (AN)
+
+After version 1.0. **Nothing of it is loaded or calculated until the user asks.** Details in [M8.md](M8.md) and [M9.md](M9.md).
+
+| ID | Feature | Definition | Milestone |
+|---|---|---|---|
+| AN-01 | Only on request | Separate programs, optional part of the installation; a test proves that the rest stays as fast and as small | M8 |
+| AN-02 | Analysis model | Leave out small features, use symmetry, without changing the part | M8 |
+| AN-03 | Space for a flow | Inside or around the part, with named openings and sides | M8 |
+| AN-04 | Readiness check | Small edges, thin walls, gaps and leaks, each with place and solution | M8 |
+| AN-05 | Volume mesh | Tetrahedra with 4 or 10 points, on the real surface | M8 |
+| AN-06 | Local sizes | By itself at small radii and thin walls; own sizes for named areas | M8 |
+| AN-07 | Wall layers | Flat prisms along walls, for flow | M8 |
+| AN-08 | Several bodies | Touching bodies share their points | M8 |
+| AN-09 | Mesh quality | Own measures with limits for the purpose, shown on the part | M8 |
+| AN-10 | Mesh files | CalculiX and Abaqus, Gmsh, SU2, OpenFOAM, VTK, Nastran; with names and units, read back after saving | M8 |
+| AN-11 | Materials | Values with units and source | M9 |
+| AN-12 | Holding and loads | Fixed, sliding, force, pressure, weight, torque, temperature, inlet, outlet | M9 |
+| AN-13 | Strength | Stress, bending and safety for small bending | M9 |
+| AN-14 | Vibration and buckling | Frequencies, and the load at which a part folds | M9 |
+| AN-15 | Heat | Temperatures, and the bending they cause | M9 |
+| AN-16 | Flow | Pressure lost inside; force of the flow around a part | M9 |
+| AN-17 | Results | One sentence first, then colours, highest values, section, table | M9 |
+| AN-18 | Uncertainty | Three meshes; sharp corners without a true value are recognised | M9 |
+| AN-19 | Results as design checks | "Highest stress below 100 MPa". Says "not tested" instead of starting a test | M9 |
+| AN-20 | Report | Settings, mesh, checks, uncertainty and limits, as page and JSON | M9 |
+| AN-21 | More kinds | Contact, permanent bending, impact, fatigue, flow with heat | Later |
+
 ## AI and automation (AI)
 
 | ID | Feature | Definition | Milestone |
@@ -219,12 +252,13 @@ Details in [PERFORMANCE.md](PERFORMANCE.md).
 | PF-02 | Performance report | `vulcano profile` writes a self-contained HTML heatmap and a trace file | M1 |
 | PF-03 | CI heatmaps | Speed, memory and size across recent commits | M1 |
 | PF-04 | AI access | `get_performance` tool | M2 |
-| PF-05 | Feature heatmap | Feature tree coloured by time or memory | M3 |
-| PF-06 | Activity heatmap | Subsystems against time, live | M3 |
-| PF-07 | Model heatmap | Faces of the 3D model coloured by cost | M3 |
+| PF-05 | Feature heatmap | Feature tree coloured by time or memory | M3.1 |
+| PF-06 | Activity heatmap | Subsystems against time, live | M3.1 |
+| PF-07 | Model heatmap | Faces of the 3D model coloured by cost | M3.1 |
 | PF-08 | Advice | Plain-language hints, such as "modelled threads use 70% of rebuild time" | M7 |
+| PF-09 | Reaction | How long the window took to answer each kind of action, and how often | M3.1 |
 
 ## After version 1.0
 
-In rough order: ASME drawing profile, sheet metal, tolerance stack-up analysis, plugin API, simulation, CAM, surfacing, mesh editing,
+In rough order: ASME drawing profile, sheet metal, tolerance stack-up analysis, plugin API, more kinds of analysis (AN-21), CAM, surfacing, mesh editing,
 macOS and ARM64.

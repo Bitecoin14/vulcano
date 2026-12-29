@@ -1,7 +1,7 @@
-add_executable(cad_tests expression_test.cpp sketch_test.cpp commands_test.cpp solids_test.cpp exchange_test.cpp bodies_test.cpp files_test.cpp checks_test.cpp pictures_test.cpp mcp_test.cpp)
+add_executable(cad_tests expression_test.cpp sketch_test.cpp commands_test.cpp solids_test.cpp exchange_test.cpp bodies_test.cpp files_test.cpp checks_test.cpp pictures_test.cpp mcp_test.cpp perf_test.cpp)
 target_link_libraries(cad_tests PRIVATE cad_commands cad_io cad_mcp ZLIB::ZLIB Catch2::Catch2WithMain)
 add_dependencies(cad_tests cad_worker)
-foreach(part base sketch sketch-random geometry solids commands exchange exchange-damaged bodies files checks pictures mcp)
+foreach(part base sketch sketch-random geometry solids commands exchange exchange-damaged bodies files checks pictures mcp perf)
     add_test(NAME cad_${part} COMMAND cad_tests "[${part}]")
 endforeach()
 

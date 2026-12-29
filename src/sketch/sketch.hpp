@@ -6,6 +6,7 @@
 // exactly where it was drawn. Functions throw Error with a text for the user.
 #pragma once
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -65,6 +66,24 @@ struct Solution {
 // Throws Error if the constraints contradict each other or can't be met. Every constraint is checked again afterwards, with
 // formulas that don't depend on the solver.
 Solution solve(const Drawing &drawing, const Memory &memory = {});
+
+// Moves one point of a solved sketch while a mouse button is down (feature SK-07). Everything linked to it follows, and all constraints
+// hold at every step.
+class Drag {
+public:
+    // "point" as in constraints, such as "line1.end". Throws Error if there is no such point, or if the sketch has no solution.
+    Drag(const Drawing &drawing, const Memory &memory, const std::string &point);
+    ~Drag();
+    bool can_move() const;             // false if the constraints hold the point where it is
+    void to(Point2 target);            // brings the point as near to it as the constraints allow
+    Point2 point() const;              // where it is now
+    std::vector<Shape> shapes() const; // where everything is now
+    Solution finish();                 // the next solve() with this memory finds everything in place
+
+private:
+    struct Inside;
+    std::unique_ptr<Inside> in_;
+};
 
 // Pairs of points that lie in the same place but are not linked yet, so that an outline stays closed when it changes. Only
 // pairs with a point of the shapes from "first_new" on.

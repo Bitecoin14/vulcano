@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// The permissions of an AI program.
 #pragma once
 #include <filesystem>
 #include <string>

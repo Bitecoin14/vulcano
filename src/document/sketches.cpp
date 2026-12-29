@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Translates between the JSON of a sketch and src/sketch: planes, shapes, constraints, and the names of new ones. Then turns solved
+// sketches into solids.
 #include "sketches.hpp"
 
 #include "error.hpp"
@@ -109,6 +112,8 @@ void solve_sketch(Feature &feature, const Json &args, const std::vector<Body> &b
     feature.sketch = result;
 }
 
+// Works out from where to where the outline is moved or turned. "ahead" is the distance along the normal of the sketch, "back" the
+// one against it. A cut in a sketch on a face goes against the normal, because that points out of the body.
 geometry::Shape sweep_sketch(const Document &document, const Feature &feature, const Json &args, const geometry::Shape &body) {
     const std::string wanted = args.at("sketch");
     const Feature *drawn = nullptr;
@@ -170,6 +175,8 @@ geometry::Shape sweep_sketch(const Document &document, const Feature &feature, c
     return geometry::extrude(from.frame, from.profile, -sign * back, sign * ahead, feature.name, drawn->name);
 }
 
+// Everything in a sketch needs a name, so that constraints, messages and later changes can refer to it. Ends drawn in the same
+// place become joined with a constraint like any other, which the user can see and delete.
 void arrange_sketch(Document &document, Feature &feature, std::size_t first_new, bool join) {
     if (!feature.args.contains("constraints")) feature.args["constraints"] = Json::array(); // first, because it moves the others
     Json &shapes = feature.args["shapes"], &constraints = feature.args["constraints"];

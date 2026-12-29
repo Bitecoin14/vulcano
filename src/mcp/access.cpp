@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Compares real places and not texts, because one file can have many names: links, "..", capital letters, short names on Windows.
+// The system itself is asked whether two folders are the same.
 #include "access.hpp"
 
 #include "error.hpp"

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Export: writes the file under a temporary name, reads it back with the kernel, and compares everything that can be measured.
+// Import: collects all solids, closes loose surfaces if they fit together, repairs small faults, and names the faces. Only one of
+// them runs at a time.
 #include "step.hpp"
 
 #include "error.hpp"

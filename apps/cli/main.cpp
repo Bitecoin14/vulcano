@@ -265,6 +265,7 @@ int serve(const Options &options) {
     return 0;
 }
 
+// Chooses the command. The number that is returned becomes the exit code of the program.
 int run(const std::vector<std::string> &args) {
     const std::string command = args.size() > 1 ? args[1] : "";
     if (command.empty() || command == "help" || command == "--help") {

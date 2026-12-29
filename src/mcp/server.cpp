@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Messages are JSON-RPC. Each request is finished before the next one begins. Older versions of the protocol start with
+// "initialize", and the server can ask the user in between (ask_now). In the newest version the client repeats a request together
+// with the user's answer, so the server remembers what it asked.
 #include "server.hpp"
 
 #include "base64.hpp"
@@ -142,6 +146,8 @@ Json Server::respond(const std::string &method, const Json &params, const Json &
     return result;
 }
 
+// Runs a tool, and before that gets the approval of the user if the tool needs one. A refusal is a normal result, so that the AI
+// program can react to it.
 Json Server::call(const Json &params, const Json &id) {
     const std::string tool = params.contains("name") && params["name"].is_string() ? params["name"].get<std::string>() : "";
     if (!Tools::exists(tool)) throw Failure{InvalidParams, "Unknown tool: " + tool, {}};

@@ -116,6 +116,16 @@ method. Larger groups that can't be split stay as slow as before.
 - **OCCT's own pictures on a Linux server need a virtual screen** (`xvfb`), because Microsoft's package builds OCCT for X11 only. Since M2,
   pictures for AI and files are drawn by our own code in `src/render`, which needs neither a screen nor a graphics card.
 
+From M3, where OCCT draws into a buffer of Qt (`src/render/view.cpp`):
+
+- **Hand over Qt's buffer first, then change the size.** OCCT's resize lets go of the buffer, and afterwards it can't be used.
+- **Lines thicker than 1 pixel need OpenGL's compatible mode,** and in Qt also the option `DeprecatedFunctions`. Without the option, OCCT
+  draws nothing at all and reports no error, so a test must look at the picture.
+- **An invisible object needs its own `BoundingBox`,** otherwise clicks never find it.
+- **A reach of 1 for selecting means "no limit of its own"** and finds faces several pixels too far away. Use 2.
+- **On Linux, give OCCT the program's connection to the screen and a real window.** With its own connection, the program crashes when a
+  second view is opened. With only the hidden buffer, OCCT can't read its properties and the view doesn't start.
+
 ### Cancelling long operations
 
 | Operation | Stops when asked? |

@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Writes and reads the few parts of the zip format that we need. zlib does the compression. Files can come from anywhere, so every
+// number that is read is checked before it is used.
 #include "zip.hpp"
 
 #include "error.hpp"

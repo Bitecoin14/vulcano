@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Each line is written to the disk at once. Lines: first the model, then {"begin": commands} and {"end": true or false} for every
+// step.
 #include "journal.hpp"
 
 #include "document.hpp"
@@ -12,8 +15,8 @@
 
 namespace cad {
 
-Journal::Journal(const std::filesystem::path &path, const Json &document) : path_(path) {
-    write_safely(path, Json{{"journal", 1}, {"document", document}}.dump() + "\n", false);
+Journal::Journal(const std::filesystem::path &path, const Json &document, bool unsaved) : path_(path) {
+    write_safely(path, Json{{"journal", 1}, {"unsaved", unsaved}, {"document", document}}.dump() + "\n", false);
 #ifdef _WIN32
     file_.reset(_wfopen(path.c_str(), L"ab"));
 #else
@@ -30,6 +33,7 @@ void Journal::line(const Json &json) {
 #else
     ok = ok && fdatasync(fileno(file_.get())) == 0;
 #endif
+    broken_ = !ok;
     if (!ok) throw Error("Could not write to the recovery file \"" + to_utf8(path_) + "\". The disk may be full.");
 }
 
@@ -53,7 +57,7 @@ Journal::Content Journal::read(const std::filesystem::path &path) {
         at = end + 1;
         if (first) {
             if (!json.is_object() || json.value("journal", Json()) != 1 || !json.contains("document")) throw Error("\"" + to_utf8(path) + "\" is not a recovery file.");
-            content.document = json["document"];
+            content.document = json["document"], content.unsaved = json.value("unsaved", Json()) == true;
             first = false;
         } else if (json.is_object() && json.contains("begin")) content.unfinished = json["begin"];
         else if (json.is_object() && json.contains("end")) {

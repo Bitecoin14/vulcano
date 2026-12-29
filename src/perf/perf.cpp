@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Collects the events of all threads in the order of time, and writes them as a trace. Recording itself is in perf.hpp, because it
+// has to be fast.
 #include "perf.hpp"
 
 #include <algorithm>
@@ -41,10 +44,11 @@ std::vector<Event> Recorder::snapshot() const {
             std::max(b->cleared.load(std::memory_order_relaxed), head > kCapacity ? head - kCapacity : 0);
         const std::size_t begin = out.size();
         for (std::uint64_t i = first; i < head; ++i) {
-            const Slot &s = b->slots[i & (kCapacity - 1)];
+            const Slot &s = b->entries[i & (kCapacity - 1)];
             const std::uint64_t meta = s.meta.load(std::memory_order_relaxed);
+            const auto thread = static_cast<std::uint16_t>((meta >> 16) & 1 ? 0x8000 | (meta & 0xff00) >> 1 | b->index : b->index);
             out.push_back({s.start.load(std::memory_order_relaxed), s.duration.load(std::memory_order_relaxed),
-                           static_cast<std::uint32_t>(meta >> 32), b->index,
+                           static_cast<std::uint32_t>(meta >> 32), thread,
                            static_cast<Subsystem>((meta >> 8) & 0xff), static_cast<Result>(meta & 0xff)});
         }
         // Drop slots the owner may have overwritten while they were being copied.

@@ -26,6 +26,8 @@ public:
     Outcome run_all(const Json &commands);
 
     const Document &document() const { return current_; }
+    // Calculates all features again on a copy, and keeps only how long each of them took.
+    void time_features();
     // Old steps are forgotten when undo and redo need more memory than this. The latest one always stays.
     void set_undo_memory(std::size_t bytes);
     std::size_t undo_memory() const; // in use, estimated
@@ -33,11 +35,11 @@ public:
     std::size_t redo_steps() const { return redo_.size(); }
 
     // Writes every step to a file before running it, so that work survives a crash. Starts from the current model.
-    void start_journal(const std::filesystem::path &path);
+    void start_journal(const std::filesystem::path &path, bool unsaved = false);
     // Repeats the steps from a journal. A step that was running when the program stopped is skipped and reported.
     static Session recover(const std::filesystem::path &path, std::vector<std::string> &report);
     // Call after saving: the journal then only holds what comes later.
-    void saved();
+    std::string saved(); // returns a warning if the journal can't go on
     void close_journal(); // removes the file; for a normal end of the program
 
 private:

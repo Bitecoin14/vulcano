@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Sketches, compared with answers worked out by hand, and random sketches whose exact shape is known beforehand.
 #include "error.hpp"
 #include "profile.hpp"
 #include "sketch.hpp"
@@ -220,6 +222,21 @@ TEST_CASE("Outlines are found with their holes", "[sketch]") {
         const auto [low, high] = reach(p, {0, 0}, {0, 1});
         CHECK_THAT(low, WithinAbs(-205, 1e-9)); // to the right of the y axis
         CHECK_THAT(high, WithinAbs(0, 1e-9));
+    }
+    SECTION("a hole whose corner lies between the ends of an arc") {
+        // A slot with round ends of radius 10, and a hole 10 mm wide at the centre of one end. Turned in four directions. The middle of the
+        // hole's first side lies exactly between the ends of the arc. Such a hole was once taken for a second body.
+        for (const Point2 along : {Point2{1, 0}, Point2{0, 1}, Point2{-1, 0}, Point2{0, -1}})
+            for (const auto &[top, bottom] : {std::pair{5.0, -5.0}, std::pair{0.0, -6.0}}) {
+                const auto at = [&](double x, double y) { return Point2{x * along.x - y * along.y, x * along.y + y * along.x}; };
+                const auto side = [&](const char *name, Point2 a, Point2 b) { return line(name, a.x, a.y, b.x, b.y); };
+                const std::vector<Shape> s{side("low", at(0, -10), at(50, -10)), arc("right", at(50, 0), at(50, -10), at(50, 10)), side("high", at(50, 10), at(0, 10)), arc("left", at(0, 0), at(0, 10), at(0, -10)),
+                                           side("a", at(55, top), at(45, top)), side("b", at(45, top), at(45, bottom)), side("c", at(45, bottom), at(55, bottom)), side("d", at(55, bottom), at(55, top))};
+                const Profile p = find_profile(s);
+                REQUIRE(p.regions.size() == 1);
+                CHECK(p.regions[0].holes.size() == 1);
+                CHECK_THAT(measure(p).area, WithinAbs(50 * 20 + 100 * pi - 10 * (top - bottom), 1e-9));
+            }
     }
     SECTION("a half disc, drawn both ways") {
         for (const bool clockwise : {false, true}) {

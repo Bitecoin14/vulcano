@@ -10,7 +10,8 @@ public. For a security problem, follow [SECURITY.md](SECURITY.md) instead.
 ## Change the code
 
 1. For anything larger than a small fix, open an issue first, so that nobody works for nothing.
-2. [AGENTS.md](AGENTS.md) explains how to build and test, where things are, and which rules apply. They hold for people and AI tools alike.
+2. [How Vulcano works](docs/ARCHITECTURE.md) explains what happens where, and which files to change for what. [AGENTS.md](AGENTS.md)
+   explains how to build and test, and which rules apply. They hold for people and AI tools alike.
 3. Add tests that compare results with a formula or a hand-written answer, not with the program's own output.
 4. Run the complete tests (`scripts/build.sh linux` or `scripts\build.ps1`), then open a pull request. GitHub tests it on both systems.
 

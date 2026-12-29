@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// An imported file becomes a part of the document (an asset), so that nothing breaks when the original is moved. STEP files are
+// read by vulcano-worker, because a damaged one can crash the kernel. The result comes back as a zip file.
 #include "importing.hpp"
 
 #include "base64.hpp"

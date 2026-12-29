@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Surfaces made of triangles: for pictures, for 3D printing, and as imported STL files.
 #pragma once
 #include "geometry.hpp"
 

@@ -1,6 +1,7 @@
 # User interface plan
 
-Status: **layout and minimum computer decided** on 2026-12-29. No interface code exists yet, apart from the prototype S2. Pictures of the screens: open
+Status: **layout and minimum computer decided** on 2026-12-29. Steps U2 and U3 are written, see
+[M3-STATUS.md](../M3-STATUS.md). Pictures of the screens: open
 [ui-mockup.html](ui-mockup.html) in a browser.
 
 **Goal:** someone who has never used CAD makes their first part without reading a manual, on an old laptop, without waiting.
@@ -88,6 +89,7 @@ It must be usable at 1366 x 768 pixels, where the 3D view keeps at least 60% of 
 | Sketch | Line, Rectangle, Circle, Arc, Dimension, Constraint, Trim, and **Finish sketch** in a strong colour |
 | Assembly (M6) | Insert, Joint, Move, Check collisions, Measure, Parts list |
 | Drawing (M5) | View, Section, Dimension, Tolerance, Note, Check, Export PDF |
+| Analysis (M8, M9) | No toolbar. One entry "Test and mesh" in "More", which opens a panel. Nothing of it is made or loaded before that click |
 
 ## 4. How people work with it
 
@@ -248,13 +250,14 @@ The interface is milestone M3. U0 and U1 can be done earlier, because they only 
 | **U3: Tools** | Selection, generated panels, preview, undo, errors with solutions | Example bracket made without a script. **First round with people** |
 | **U4: Sketching** | Drawing, snapping, dimensions, constraints | Example flange made without a script. **Second round** |
 | **U5: Comfort** | Search, suggested tools, first-part guide, shortcuts, heatmaps, AI changes shown live | **Third round** meets all goals above. M3 done |
+| **M3.1** (approved) | Replaces U4 and U5, adds the missing part tools and the order of features. See [M3.1.md](M3.1.md) | See there |
 | Later | Drawings in M5, assemblies with streaming in M6 | 500 components within the memory limit |
 
 ### Questions for U0
 
 | # | Question | Good enough | If not |
 |---|---|---|---|
-| 1 | Can tools and number fields float above the 3D view? OCCT draws into its own window, and users report problems with transparent parts on top [11] | No flicker on Windows and Linux | Let OCCT draw them, or keep them at the edge of the view |
+| 1 | **Answered: yes,** on Windows and on Linux with a virtual screen. The view draws into a buffer of Qt, and buttons lie on top without trouble. Question: can tools and number fields float above the 3D view? OCCT draws into its own window, and users report problems with transparent parts on top [11] | No flicker on Windows and Linux | Let OCCT draw them, or keep them at the edge of the view |
 | 2 | Does the view work on Wayland without the X11 layer? OCCT has no ready-made support [12] | Same speed | Stay with XWayland, as now |
 | 3 | What happens on computers without OpenGL 3.3? | Starts, and works at 20 pictures per second with simplified drawing | Clear message; command line still works |
 | 4 | Do 400 different and 500 repeated parts stay within the limits on built-in graphics? | Limits in PERFORMANCE.md | Simplify earlier |

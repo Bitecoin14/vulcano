@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// A line through a body is inside it on certain stretches. For a cut, these must be the stretches of the old body without those of
+// the tools; for a join, both together. The lines start at points around each tool that are random but the same in every run. A
+// difference only counts if the kernel's point test agrees, because a line can also touch an edge.
 #include "check_boolean.hpp"
 
 #include <algorithm>

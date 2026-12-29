@@ -2,21 +2,11 @@
 //
 // Finds the closed outlines in a sketch (feature SK-06): which lines form a loop, and which loops are holes in others.
 #pragma once
-#include "sketch.hpp"
+#include "curves.hpp"
+
+#include <utility>
 
 namespace cad::sketch {
-
-// A piece of an outline, in the direction in which the outline runs.
-struct Edge {
-    std::string name;
-    Kind kind = Kind::Line;
-    Point2 from, to, centre;
-    double radius = 0;
-    bool left_turn = true; // arcs and circles: counter-clockwise
-
-    double sweep() const; // the angle an arc turns, negative for clockwise
-};
-using Loop = std::vector<Edge>;
 
 struct Region {
     Loop outer;              // counter-clockwise

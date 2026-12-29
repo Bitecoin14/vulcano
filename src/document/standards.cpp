@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Reads the standards pack, which CMake has made a part of the program, and compares its editions with those of a document.
 #include "standards.hpp"
 
 #include "error.hpp"

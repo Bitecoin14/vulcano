@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// The kernel makes triangles for each face on its own. collect joins them along the edges to one closed surface, and measures how
+// far they are from the real one. If that is too far, the kernel has to try again with a smaller distance.
 #include "mesh.hpp"
 
 #include "error.hpp"

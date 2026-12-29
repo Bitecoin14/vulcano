@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Reads and writes assemblies and drawings as JSON, checks whether linked files are still the right ones, and brings files from
+// older versions up to date (upgraded).
 #include "linked.hpp"
 
 #include "error.hpp"

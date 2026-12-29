@@ -12,3 +12,7 @@ add_executable(cad_bench bench/main.cpp)
 set_target_properties(cad_bench PROPERTIES OUTPUT_NAME vulcano-bench)
 target_link_libraries(cad_bench PRIVATE cad_commands cad_io)
 add_dependencies(cad_bench cad_worker)
+
+if(CAD_GUI)
+    add_subdirectory(gui)
+endif()

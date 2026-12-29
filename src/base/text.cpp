@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// The closest name is the one that needs the fewest letters added, removed or changed (Levenshtein distance).
 #include "text.hpp"
 
 #include <algorithm>

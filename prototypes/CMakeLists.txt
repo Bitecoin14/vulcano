@@ -55,6 +55,21 @@ target_link_libraries(cancel PRIVATE ${OCCT_MODELLING} TKMesh TKOffset TKDESTEP)
 add_test(NAME cancel COMMAND cancel)
 set_tests_properties(cancel PROPERTIES RUN_SERIAL ON) # measures time
 
+# Step 0 of M3.1 (docs/plan/M3.1.md, section 11).
+add_prototype(sketch_areas sketch_areas/main.cpp)
+target_link_libraries(sketch_areas PRIVATE cad_sketch)
+add_test(NAME sketch_areas COMMAND sketch_areas)
+add_test(NAME sketch_areas_speed COMMAND sketch_areas speed)
+add_prototype(sketch_drag sketch_drag/main.cpp)
+target_link_libraries(sketch_drag PRIVATE cad_sketch)
+add_test(NAME sketch_drag COMMAND sketch_drag)
+add_prototype(shells shells/main.cpp)
+target_link_libraries(shells PRIVATE ${OCCT_MODELLING} TKOffset)
+add_test(NAME shells COMMAND shells)
+add_test(NAME shells_speed COMMAND shells speed)
+set_tests_properties(sketch_areas shells PROPERTIES PROCESSORS 12)
+set_tests_properties(sketch_areas_speed sketch_drag shells_speed PROPERTIES RUN_SERIAL ON) # they measure time
+
 if(CAD_GUI)
     find_package(Qt6 CONFIG REQUIRED COMPONENTS Widgets)
     add_prototype(s2_viewport s2_viewport/main.cpp)
@@ -75,4 +90,13 @@ if(CAD_GUI)
         add_dependencies(s2_viewport qt_plugins)
         add_dependencies(s3_size qt_plugins)
     endif()
+
+    # Also step 0 of M3.1, in the real 3D view. Run it once with QT_SCALE_FACTOR=2, too.
+    add_executable(window_layer window_layer/main.cpp)
+    target_link_libraries(window_layer PRIVATE cad_gui)
+    if(WIN32)
+        add_dependencies(window_layer qt_platform)
+    endif()
+    add_test(NAME window_layer COMMAND window_layer)
+    set_tests_properties(window_layer PROPERTIES RUN_SERIAL ON) # measures time
 endif()

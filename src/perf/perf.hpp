@@ -7,6 +7,7 @@
 // Zones are meant for whole operations (a fillet, a view, a save), never for inner loops.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -35,7 +36,7 @@ struct Event {
     std::uint64_t start_ns = 0;
     std::uint64_t duration_ns = 0;
     std::uint32_t feature = 0; // 0 = not tied to a feature
-    std::uint16_t thread = 0;
+    std::uint16_t thread = 0; // a Series has a number of its own, because it is spread over the time of other events
     Subsystem subsystem = Subsystem::Interface;
     Result result = Result::Done;
 };
@@ -62,7 +63,7 @@ public:
     bool enabled() const noexcept { return enabled_.load(std::memory_order_relaxed); }
 
     void record(Subsystem subsystem, std::uint32_t feature, Result result, std::uint64_t start,
-                std::uint64_t duration) noexcept {
+                std::uint64_t duration, bool series = false) noexcept {
         Lease &lease = thread_lease();
         if (!lease.buffer) {
             lost_.fetch_add(1, std::memory_order_relaxed);
@@ -70,13 +71,13 @@ public:
         }
         Buffer &b = *lease.buffer;
         const std::uint64_t head = b.head.load(std::memory_order_relaxed);
-        Slot &slot = b.slots[head & (kCapacity - 1)];
+        Slot &slot = b.entries[head & (kCapacity - 1)];
         // Publish "being written" first, so a concurrent snapshot can discard a half-written slot.
         b.writing.store(head + 1, std::memory_order_relaxed);
         std::atomic_thread_fence(std::memory_order_release);
         slot.start.store(start, std::memory_order_relaxed);
         slot.duration.store(duration, std::memory_order_relaxed);
-        slot.meta.store((std::uint64_t{feature} << 32) | (std::uint64_t{static_cast<std::uint8_t>(subsystem)} << 8) |
+        slot.meta.store((std::uint64_t{feature} << 32) | (std::uint64_t{series} << 16) | (std::uint64_t{static_cast<std::uint8_t>(subsystem)} << 8) |
                             static_cast<std::uint8_t>(result),
                         std::memory_order_relaxed);
         b.head.store(head + 1, std::memory_order_release);
@@ -100,7 +101,7 @@ private:
         std::atomic<std::uint64_t> cleared{0};
         std::uint16_t index = 0;
         bool leased = false; // guarded by mutex_
-        std::array<Slot, kCapacity> slots;
+        std::array<Slot, kCapacity> entries; // not "slots", which is a macro of Qt
     };
     // Returns the buffer to the pool when its thread ends, so short-lived threads do not use up memory.
     struct Lease {
@@ -149,6 +150,29 @@ private:
     std::uint32_t feature_, outer_;
     Subsystem subsystem_;
     Result result_ = Result::Done;
+};
+
+// Short operations that come in long rows, such as the pictures while the view turns. One event stands for up to a second of them, and its
+// duration is the time they took together. One event for each would soon push everything else out of the buffer. For one thread.
+class Series {
+public:
+    explicit Series(Subsystem subsystem) noexcept : subsystem_(subsystem) {}
+    ~Series() { finish(); }
+    Series(const Series &) = delete;
+    Series &operator=(const Series &) = delete;
+    void add(std::uint64_t start, std::uint64_t duration) noexcept {
+        if (busy_ && start - first_ >= 1'000'000'000) finish();
+        if (!busy_) first_ = start;
+        busy_ += std::max<std::uint64_t>(duration, 1);
+    }
+    void finish() noexcept { // before the recorder is read
+        if (busy_ && Recorder::instance().enabled()) Recorder::instance().record(subsystem_, 0, Result::Done, first_, busy_, true);
+        busy_ = 0;
+    }
+
+private:
+    Subsystem subsystem_;
+    std::uint64_t first_ = 0, busy_ = 0;
 };
 
 // Opens in Perfetto (ui.perfetto.dev) or any viewer of Chrome trace files.

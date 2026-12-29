@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Words used here: an equation is one condition from PlaneGCS, an unknown is a number that may move, and a group is a set of
+// equations that have to be solved at the same time. plan finds the groups, solve goes through them in order, and analyse says what
+// can still move.
 #include "split_solver.hpp"
 
 #include <algorithm>
@@ -326,6 +330,8 @@ void SplitSolver::remember() {
     for (PointData &p : points_) p.old_x = *p.x, p.old_y = *p.y;
 }
 
+// Group by group. If one group fails, or the whole doesn't fit in the end, everything goes back to the start and the sketch is
+// solved at once. "stuck" keeps the group that failed, because it says where the problem is.
 SplitSolver::Result SplitSolver::solve() {
     if (all_met()) {
         remember();
@@ -529,6 +535,7 @@ std::size_t SplitSolver::largest_group() {
     return most;
 }
 
+// Collects what can move together with the point, so that only this part has to be solved while the mouse moves.
 bool SplitSolver::start_drag(const GCS::Point &p) {
     plan();
     end_drag();

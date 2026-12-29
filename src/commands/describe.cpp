@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// The JSON that describes a part, for "vulcano check --json", for AI programs and for the status line of the window. Names of
+// values end in their unit, such as "volume_mm3".
 #include "describe.hpp"
 
 #include "inspect.hpp"
@@ -37,6 +40,7 @@ std::string short_text(double value) {
     return format(rounded == 0 ? 0 : rounded);
 }
 
+// What was entered, not what it became: check_model measures the result.
 Json describe_model(const Document &document) {
     Json out{{"part", document.part}, {"parameters", Json::array()}, {"features", Json::array()}, {"bodies", Json::array()}, {"design_checks", Json::array()}};
     const auto values = parameter_values(document);
@@ -65,6 +69,7 @@ Json describe_model(const Document &document) {
     return out;
 }
 
+// Collects problems from three places: features that don't work, faults in the geometry, and design checks that are not met.
 ModelReport check_model(const Document &document, std::vector<std::string> notes) {
     ModelReport report;
     Json problems = Json::array(), meshes = Json::array(), sketches = Json::array(), body_list = Json::array(), checks = Json::array();

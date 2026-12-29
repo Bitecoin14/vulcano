@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Turns recorded events into something to read: a page with heatmaps for people, and a short list for AI programs.
 #pragma once
 #include "perf.hpp"
 
@@ -19,5 +21,10 @@ struct Summary {
     double total_ms = 0;
     std::vector<Cost> subsystems, features;
 };
+// How many milliseconds each subsystem was busy in each time slice, as in the page: [subsystem][slice]. The slices follow each other from "from_ns".
+std::vector<std::vector<double>> activity(const std::vector<Event> &events, std::uint64_t from_ns, std::uint64_t slice_ns, std::size_t slices);
+// The colour for a share from 0 to 1: 0 for nothing, then 1 (light) to 7 (dark).
+int heat_level(double share);
+
 Summary summarise(const std::vector<Event> &events, const std::map<std::uint32_t, std::string> &feature_names = {});
 } // namespace cad::perf

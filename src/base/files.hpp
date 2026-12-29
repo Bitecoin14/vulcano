@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Reading and writing whole files. Names are UTF-8 in texts, and std::filesystem::path everywhere else.
 #pragma once
 #include <filesystem>
 #include <functional>

@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// STL files exist as text and as bytes, and nothing in them says reliably which one it is. Each triangle has its own three corners,
+// so reading them means finding out which corners are the same point.
 #include "stl.hpp"
 
 #include "error.hpp"
@@ -75,6 +78,8 @@ bool looks_like_stl(const std::string &content) {
     return (content.rfind("solid", 0) == 0 && content.find("facet") != std::string::npos) || binary_count(content) > 0;
 }
 
+// A text file should start with "solid", but some programs begin files with bytes like that as well. So the size decides: a file
+// with bytes has exactly 84 + 50 bytes for each triangle.
 geometry::Mesh read_stl(const std::string &content, double scale) {
     perf::Zone zone(perf::Subsystem::ImportExport);
     Builder out{{}, {}, scale};

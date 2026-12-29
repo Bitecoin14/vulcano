@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// STL files (feature IO-03): nothing but triangles, for 3D printing.
 #pragma once
 #include "mesh.hpp"
 

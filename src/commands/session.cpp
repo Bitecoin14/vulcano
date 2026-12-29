@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Every change works on a copy of the document. Only if all of it succeeds does the copy take the place of the original, so a
+// refused command can't leave anything behind. The README in this folder lists the steps.
 #include "session.hpp"
 
 #include "error.hpp"
@@ -6,6 +9,7 @@
 #include "perf.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <set>
 
@@ -106,6 +110,8 @@ void Session::forget_old_steps() {
     undo_.erase(undo_.begin(), undo_.begin() + static_cast<std::ptrdiff_t>(old));
 }
 
+// Changes the list of features, parameters and checks, one branch for each command. Shapes are not calculated here, except when
+// edges have to be picked. "touched" collects the features that this step must get right.
 void Session::apply(Document &document, const Json &command, std::vector<std::uint32_t> &touched, Outcome &outcome) {
     const Definition &definition = definition_of(command);
     Json args = command;
@@ -219,10 +225,16 @@ void Session::apply(Document &document, const Json &command, std::vector<std::ui
     } else throw Error("\"" + cmd + "\" can't be part of a list of commands.");
 }
 
+// The way of every change, see the README in this folder. "single" only matters for messages: in a list, they begin with the number
+// of the command.
 Outcome Session::step(const Json &given, bool single) {
     perf::Zone zone(perf::Subsystem::Commands);
     Outcome outcome;
     Json commands = given;
+    std::string no_journal;
+    const auto note = [&](const std::function<void(Journal &)> &write) { // a full disk must not stop the work
+        if (journal_ && !journal_->broken()) try { write(*journal_); } catch (const Error &error) { no_journal = std::string("Save your work now. ") + error.what(); }
+    };
     try {
         // Files are read before anything is written to the journal, so that recovery doesn't need them again.
         for (std::size_t i = 0; i < commands.size(); ++i) try {
@@ -233,7 +245,7 @@ Outcome Session::step(const Json &given, bool single) {
             } catch (const Error &error) {
                 throw single ? error : Error("Command " + std::to_string(i + 1) + ": " + error.what());
             }
-        if (journal_) journal_->begin(commands);
+        note([&](Journal &j) { j.begin(commands); });
         const std::string cmd = single ? definition_of(commands[0]).name : "";
         if (cmd == "undo" || cmd == "redo") {
             validate(*find_definition(cmd), [&] { Json a = commands[0]; a.erase("cmd"); return a; }());
@@ -268,12 +280,15 @@ Outcome Session::step(const Json &given, bool single) {
         outcome = {false, error.what(), {}, {}};
         zone.set_result(perf::Result::Failed);
     }
-    try {
-        if (journal_) journal_->end(outcome.ok);
-    } catch (const Error &error) {
-        outcome.warnings.push_back(std::string("Save your work now. ") + error.what());
-    }
+    note([&](Journal &j) { j.end(outcome.ok); });
+    if (!no_journal.empty()) outcome.warnings.insert(outcome.warnings.begin(), no_journal);
     return outcome;
+}
+
+void Session::time_features() {
+    Document copy = current_;
+    calculate_again(copy);
+    for (std::size_t i = 0; i < copy.features.size(); ++i) current_.features[i].took = copy.features[i].took;
 }
 
 Outcome Session::run(const Json &command) { return step(Json::array({command}), true); }
@@ -283,10 +298,19 @@ Outcome Session::run_all(const Json &commands) {
     return step(commands, commands.size() == 1);
 }
 
-void Session::start_journal(const std::filesystem::path &path) { journal_.emplace(path, to_json(current_, true)); }
+void Session::start_journal(const std::filesystem::path &path, bool unsaved) { journal_.emplace(path, to_json(current_, true), unsaved); }
 
-void Session::saved() {
-    if (journal_) start_journal(std::filesystem::path(journal_->path()));
+std::string Session::saved() {
+    if (!journal_) return {};
+    const std::filesystem::path path = journal_->path();
+    try {
+        start_journal(path);
+        return {};
+    } catch (const Error &error) {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored); // its steps are in the saved file
+        return std::string("The part is saved, but later steps would be lost in a crash. ") + error.what();
+    }
 }
 
 void Session::close_journal() {

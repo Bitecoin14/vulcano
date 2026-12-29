@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Draws the triangles one after the other into a picture of twice the size, and keeps for every point only what is nearest to the
+// viewer (a depth buffer). Edges, dimensions and axes follow, then the picture is made half as large. Numbers are rounded on the
+// way, so that every computer draws the same picture.
 #include "render.hpp"
 
 #include "error.hpp"

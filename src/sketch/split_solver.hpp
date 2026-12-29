@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Makes PlaneGCS fast enough for large sketches, by giving it many small problems instead of one large one.
 #pragma once
 #include <functional>
 #include <memory>

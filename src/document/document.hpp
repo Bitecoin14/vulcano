@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// The part. Everything in this program either changes a Document or shows one. docs/ARCHITECTURE.md explains how it is used.
 #pragma once
 #include "definitions.hpp"
 #include "files.hpp"
@@ -56,6 +58,9 @@ struct Feature {
     geometry::Shape body;  // the target after this feature
     bool combined = false; // has no shape of its own: it was cut together with a later feature, or the part was just opened
     std::string key;       // stands for everything the result depends on
+    // Nanoseconds for its last calculation. 0 if there was none since the part was opened. What was cut together shares its time by the
+    // number of cuts. Only for showing: it is not saved, and nothing depends on it.
+    std::uint64_t took = 0;
 };
 
 // A part can have several bodies. Each has the name of the feature that made it.
@@ -131,6 +136,16 @@ void take_asset(Feature &feature, Json &args);
 
 // Two different texts practically never have the same one.
 std::string fingerprint(const std::string &text);
+
+// What a feature costs. "bytes" is an estimate that counts shared parts once, for the feature that made them.
+struct FeatureCost {
+    std::string name, type;
+    double ms = 0; // 0 if it was not calculated since the part was opened
+    std::size_t bytes = 0;
+};
+std::vector<FeatureCost> feature_costs(const Document &document);
+void calculate_again(Document &document); // everything, to find out how long it takes
+std::string feature_of(const std::string &face); // the feature that made it: "hole1.2/side" comes from "hole1"
 
 // For the performance report, such as "hole1 to hole50, cut together".
 std::map<std::uint32_t, std::string> report_names(const Document &document);

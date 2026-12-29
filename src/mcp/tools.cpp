@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// The table of tools for AI programs with their help texts, and what each one does. The tools use the same functions as the command
+// line.
 #include "tools.hpp"
 
 #include "describe.hpp"
@@ -100,7 +103,7 @@ const std::vector<Definition> &Tools::definitions() {
         query_definition(),
         {"list_commands", "What apply_commands can do. Without \"names\", a short list; with names, everything those commands accept, with an example that works.", false, {{"names", Names, false, "Commands to explain, such as [\"hole\", \"fillet\"]."}}},
         {"apply_commands",
-         "Changes the model with a list of commands, as one undo step: either all of them are applied, or none. Lengths are mm and angles degrees, and every value can be an expression such as \"2 * wall + 5 mm\". x points right, y to the back and z up. "
+         "Changes the model with a list of commands, as one undo step: either all of them are applied, or none. Lengths are mm and angles degrees, and every value can be an expression such as \"2 * wall + 5 mm\". In sums, every length needs its unit: \"length - 12 mm\", not \"length - 12\". x points right, y to the back and z up. "
          "Use list_commands to see what a command accepts. The answer has the new size and volume, warnings, and design checks that fail. If something is refused, the model stays as it was.",
          false,
          {{"commands", Commands, true, "In order, such as [{\"cmd\": \"box\", \"name\": \"base\", \"size\": [40, 30, 10]}, {\"cmd\": \"hole\", \"diameter\": 8, \"at\": [20, 15, 10]}]. \"undo\" and \"redo\" must be alone in the list."},
@@ -213,6 +216,7 @@ Answer Tools::call(const std::string &tool, const Json &arguments) {
     return answer;
 }
 
+// One branch for each tool. The values were already checked against the table.
 Json Tools::run(const std::string &tool, Json args, Answer &answer) {
     const Document &document = session_.document();
     if (tool == "describe_model") {
@@ -380,6 +384,8 @@ Json Tools::import_file(const Json &args) {
     return out;
 }
 
+// Files that this server did not write are only replaced on request. A model with faults is not exported to other formats, but it
+// can always be saved as .vpart, so that no work is lost.
 Json Tools::export_file(const Json &args) {
     if (access_.mode() == Mode::ReadOnly) throw Error("The server is in read-only mode, so no files can be written.");
     const fs::path file = access_.check(args["file"].get<std::string>());

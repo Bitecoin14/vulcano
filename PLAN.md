@@ -1,6 +1,6 @@
 # Vulcano: framework plan
 
-Status: revision 7, 2026-12-29. **M0** tests pass on Windows and Linux; native Wayland and the first start on Windows are open ([results](docs/M0-RESULTS.md)). **M1** is finished ([status](docs/M1-STATUS.md)). **M2** is written and tested; no real AI model has been measured yet ([status](docs/M2-STATUS.md)).
+Status: revision 8, 2026-12-29 (analysis added as M8 and M9). **M0** tests pass on Windows and Linux; native Wayland and the first start on Windows are open ([results](docs/M0-RESULTS.md)). **M1** is finished ([status](docs/M1-STATUS.md)). **M2** is written and tested, also with a real AI model ([status](docs/M2-STATUS.md)). **M3** has begun: the window works, without sketching, and people have not tried it yet ([status](docs/M3-STATUS.md)).
 
 | Document | Contents |
 |---|---|
@@ -9,6 +9,8 @@ Status: revision 7, 2026-12-29. **M0** tests pass on Windows and Linux; native W
 | [docs/plan/UI.md](docs/plan/UI.md) | User interface: layout, how people work with it, speed and memory, tests with people |
 | [docs/plan/STANDARDS.md](docs/plan/STANDARDS.md) | Norms, technical correctness, release rules |
 | [docs/plan/PERFORMANCE.md](docs/plan/PERFORMANCE.md) | Heatmaps, profiling tools, budgets, CI checks |
+| [docs/plan/M3.1.md](docs/plan/M3.1.md) | Next phase: everything a person needs to model a part |
+| [docs/plan/M8.md](docs/plan/M8.md), [docs/plan/M9.md](docs/plan/M9.md) | After version 1.0: meshes and files for analysis, then testing parts by calculation |
 | [docs/plan/RESEARCH.md](docs/plan/RESEARCH.md) | Libraries, similar projects, papers, sources |
 
 ## 1. Goals
@@ -17,7 +19,8 @@ In priority order:
 
 1. **Technical correctness:** models are geometrically valid, and released drawings follow the stated ISO standards.
    When this conflicts with any goal below, correctness wins.
-2. **Compatibility:** open and save the formats other CAD programs, slicers and laser cutters use.
+2. **Compatibility:** open and save the formats other CAD programs, slicers and laser cutters use. After version 1.0 also those of programs
+   for strength, heat and flow analysis.
 3. **Speed:** the UI never freezes, and an edit only recomputes what it affects.
 4. **Compactness:** small download, few dependencies, no bundled browser or runtime.
 5. **AI-friendly:** an AI can do everything a user can, through a documented interface, with any provider.
@@ -27,14 +30,16 @@ In priority order:
 - **Free of charge** (decided): nobody needs money to use, build, test or publish Vulcano. No paid versions, features, accounts or services,
   and it works without the internet. Whatever costs money can only be an extra that nothing depends on. Section 13 says how.
 - Resource use is always visible. The heatmaps ship in every build, not only developer builds.
+- **Analysis only on request** (decided): no analysis mesh and no analysis is made, loaded or prepared until the user starts a test or saves in a
+  format that needs one. Until then it costs no time and no memory, and a test proves that ([M8](docs/plan/M8.md), section 1).
 
 Platforms: Windows 10/11 and Linux, both x64. Minimum computer: 4 GB of memory, 1366 x 768 pixels, OpenGL 3.3 (decided). Licence: **LGPL-2.1-or-later** (decided). Drawing standards: **ISO** (decided).
 
 **First users to design for:** makers, small workshops and mechanical designers who need parts, assemblies of
 up to about 500 components, and drawings that a manufacturer can use.
 
-**Not in v1:** ASME drawing profile, CAM, simulation, photorealistic rendering, cloud sync, freeform surfacing,
-sheet metal, macOS.
+**Not in v1:** ASME drawing profile, CAM, photorealistic rendering, cloud sync, freeform surfacing, sheet metal, macOS. Analysis (strength,
+heat, flow) follows right after v1 as M8 and M9.
 
 ## 2. Architecture
 
@@ -156,13 +161,14 @@ Lessons from the research:
 
 | Format | Import | Export | Milestone | Notes |
 |---|---|---|---|---|
-| STEP (AP203/214/242) | yes | yes | M1 | Names, colours and structure in M4; tolerances (AP242) in M7. Every export is read back and compared |
-| STL | yes | yes | M1 | Imported as a mesh |
+| STEP (AP203/214/242) | yes | yes | M1 | Names (also of faces), colours and structure in M4; tolerances (AP242) in M7. Every export is read back and compared |
+| STL | yes | yes | M1 | Imported as a mesh. From M4 with the names of areas and a chosen unit, as flow programs need it |
 | 3MF | yes | yes | M4 | |
 | DXF, SVG | yes | yes | M4 | Own implementation: both C++ DXF libraries found are GPL, which conflicts with our licence |
 | FreeCAD `.FCStd` | shapes | no | M4 | History is not converted |
 | IGES, BREP, OBJ, glTF | yes | yes | M4 | Mostly provided by OCCT |
 | PDF | no | yes | M5 | Drawings, vector and true scale |
+| Abaqus/CalculiX, Gmsh, SU2, OpenFOAM, VTK, Nastran meshes | yes | yes | M8 | Volume meshes for analysis, made only on request. See [M8.md](docs/plan/M8.md) |
 | SOLIDWORKS, Fusion | no | no | - | Proprietary; users export STEP from those programs |
 
 STEP has no feature history, so imported parts rely on direct editing (M7). Every import reports what was
@@ -315,17 +321,20 @@ Throwaway prototypes (S1 to S8), each with a pass mark and a fallback. S9 and S1
 | S9 | May we publish standard tables? (needed by M3) | Written answer from ISO or the national body | Ship without the tables; users enter their own |
 | S10 | Do we have the standards? (needed by M5) | Core documents obtained. A reviewer is already available | Drawings stay "experimental" |
 
-### M1 to M7
+### M1 to M9
 
 | Milestone | Contents | Done when |
 |---|---|---|
 | **M1: Headless core** | Commands, undo, journal, file format for all three document types, basic solids, model checks, STEP/STL, CLI, recorder | A JSON script builds a bracket that passes all model checks and exports valid STEP; `vulcano profile` shows its heatmap |
 | **M2: AI access** | MCP server, offscreen rendering, design checks | An AI client builds a dimensioned bracket from text, passes its checks and recovers from a failed step |
 | **M3: Usable GUI** | Sketcher, tree, selection, parameters, standard holes, heatmap panel | 4 of 5 beginners make, change and export a part without help or the CLI. Steps in [UI.md](docs/plan/UI.md) |
-| **M4: Compatibility** | Remaining formats, import reports, export verification, installers | Test models round-trip within tolerance. **Public alpha** |
+| **M3.1: Everything for a part** (approved) | Drawing sketches in the window, basic part tools, order of features, section view, heatmaps in the window | Three test parts are made by hand from an empty file, on both systems and within all limits. Then M3's test with people. Plan: [M3.1.md](docs/plan/M3.1.md) |
+| **M4: Compatibility** | Remaining formats, named areas kept in STEP, STL and OBJ, units on export, import reports, export verification, installers | Test models round-trip within tolerance, with their names and units. **Public alpha** |
 | **M5: Part drawings** | ISO standards pack, tolerances, sheets, views, dimensions, checker, release states, PDF | 20 reference part drawings pass professional review with no errors |
 | **M6: Assemblies** | Structure, joints, interference, assembly drawings, parts lists, standard parts | A 100-part machine moves correctly; 5 reference assembly drawings pass review. **Beta** |
 | **M7: Depth** | Sweep, loft, shell, patterns, direct editing, welds, 3D annotations, chat panel, Python | All v1 features in FEATURES.md done and outside standards review passed. **Version 1.0** |
+| **M8: Meshes for analysis** | Analysis model, space for flows, tetrahedra and wall layers, quality, files for CalculiX, Abaqus, OpenFOAM, SU2, Gmsh, Nastran | Meshes pass our own checks and open without warnings in those programs; nothing else in Vulcano got slower. **Version 1.1**. Plan: [M8.md](docs/plan/M8.md) |
+| **M9: Tests by calculation** | Strength, vibration, buckling, heat, flow; results with their uncertainty | Results match formulas and published tests; a beginner finds out in 10 minutes whether a bracket holds. **Version 1.2**. Plan: [M9.md](docs/plan/M9.md) |
 
 ### Working without the standards documents for now
 
@@ -359,6 +368,8 @@ AI access comes before the GUI because it needs only the core and tests the comm
 | Standards documents arrive late | S10 still open when M4 ends | Continue with M6 structure and joints; drawings stay "experimental" |
 | Reviewer becomes unavailable | Reviews delayed | Find a second reviewer before M5; no conformity statement without a review |
 | Standards change during development | Three-monthly check | Versioned packs; upgrade assistant |
+| Analysis makes the normal program heavier (M8, M9) | The benchmark `without_analysis` | Own programs, loaded only on request; the build fails |
+| Somebody trusts a wrong analysis (M9) | Results differ from formulas or a second solver | No result without its checks; uncertainty is shown |
 | Drawing views fail on complex shapes | S7 | Report the failure; never export a view known to be incomplete |
 | Too much scope for a small team | Milestone tests slipping | Assemblies and drawings greatly increase v1. Cut from M7 first, never from correctness |
 | Few contributors | - | Good docs, small modules, starter issues from M1 |

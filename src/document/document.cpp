@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Three subjects: calculating what is out of date (prepare, outdated, rebuild), finding the edges a user means (pick_edges), and
+// our own files (to_json, document_from_json, save, load). The README in this folder explains rebuild step by step.
 #include "document.hpp"
 
 #include "base64.hpp"
@@ -168,12 +171,26 @@ void finish(Feature &f, const Step &step, const geometry::Shape &body, std::stri
     f.warnings = std::move(warnings);
 }
 
+// Notes how long the calculation of a feature takes, until the end of the block.
+class Stopwatch {
+public:
+    explicit Stopwatch(Feature &feature) : feature_(feature), start_(perf::now_ns()) {}
+    ~Stopwatch() { feature_.took = std::max<std::uint64_t>(1, perf::now_ns() - start_); }
+    Stopwatch(const Stopwatch &) = delete;
+    Stopwatch &operator=(const Stopwatch &) = delete;
+
+private:
+    Feature &feature_;
+    std::uint64_t start_;
+};
+
 // One that doesn't lie on a face doesn't depend on any body.
 bool is_free_sketch(const Feature &f) { return f.type == "sketch" && on_origin_plane(f.args); }
 
 void update_sketch(Feature &f, const Step &step, const std::vector<Body> &bodies) {
     if (f.key == step.key) return;
     perf::Zone zone(perf::Subsystem::Commands, f.id);
+    const Stopwatch time(f);
     f.key = step.key, f.problem = step.problem, f.warnings.clear(), f.sketch = nullptr;
     if (f.problem.empty()) try {
             solve_sketch(f, step.args, bodies);
@@ -189,6 +206,7 @@ bool cut_run(Document &document, const std::vector<Step> &steps, std::size_t fir
     auto &features = document.features;
     const bool alone = last - first == 1;
     perf::Zone zone(perf::Subsystem::Commands, features[last - 1].id);
+    const std::uint64_t start = perf::now_ns();
     try {
         if (!body) throw Error("There is no body to cut yet.");
         std::vector<geometry::Shape> tools;
@@ -214,10 +232,14 @@ bool cut_run(Document &document, const std::vector<Step> &steps, std::size_t fir
         for (std::size_t i = first; i < last; ++i) {
             if (features[i].type != "sketch") finish(features[i], steps[i], body, {}, std::move(warnings[i - first]), i + 1 < last);
         }
+        const std::uint64_t all = perf::now_ns() - start;
+        for (std::size_t i = first; i < last; ++i)
+            if (const auto cuts = static_cast<std::uint64_t>(std::count(owner.begin(), owner.end(), i))) features[i].took = std::max<std::uint64_t>(1, all * cuts / owner.size());
     } catch (const Error &error) {
         if (!alone) return false; // find out which one it was
         zone.set_result(perf::Result::Failed);
         finish(features[first], steps[first], body, error.what());
+        features[first].took = perf::now_ns() - start;
     }
     return true;
 }
@@ -355,6 +377,9 @@ static std::vector<bool> outdated(const std::vector<Feature> &features, const st
     return again;
 }
 
+// Goes through the features in order. "shapes" always holds the bodies as they are after the features so far. For each feature
+// there are five cases: a sketch is solved; one that is up to date only supplies its body; one with wrong values keeps its problem;
+// cuts are collected and made together; everything else goes through build.
 void rebuild(Document &document, std::size_t only_first) {
     perf::Zone zone(perf::Subsystem::Commands);
     auto &features = document.features;
@@ -397,6 +422,7 @@ void rebuild(Document &document, std::size_t only_first) {
             continue;
         }
         perf::Zone feature_zone(perf::Subsystem::Commands, f.id);
+        const Stopwatch time(f);
         try {
             std::vector<std::string> warnings;
             geometry::Shape shape;
@@ -436,6 +462,8 @@ static Body body_with(const std::vector<Body> &bodies, const Json &selectors) {
     throw Error("These edges belong to different bodies. Use one step for each body.");
 }
 
+// First finds the body, then for every selector the edges that lie between its faces. If more fit than the user can have meant, it
+// asks for "near" or "all" and doesn't guess. What is stored are references by name, see geometry/naming.hpp.
 Picked pick_edges(const Document &document, std::size_t feature, const Json &selectors, const std::string &wanted) {
     std::vector<Body> bodies = document.bodies(feature);
     if (bodies.empty()) throw Error("There is no body yet, so there are no edges to pick.");
@@ -521,6 +549,8 @@ Json to_json(const Document &d, bool with_assets) {
     return out;
 }
 
+// Files can come from anywhere, so everything is checked: names, numbers, types of features and their values. The result has no
+// shapes yet.
 Document document_from_json(const Json &given, const std::map<std::string, std::string> &files) {
     try {
         const Json json = upgraded(given);

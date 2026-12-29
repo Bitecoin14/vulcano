@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// write_safely protects what the user already has: the new content goes into "name.new" and is forced onto the disk, the old file
+// is copied to "name.bak" if wanted, and only then the new file takes the name. A power cut leaves either the old file or the new
+// one.
 #include "files.hpp"
 
 #include "error.hpp"

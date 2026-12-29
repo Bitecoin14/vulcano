@@ -77,6 +77,7 @@ struct Scope {
     bool one = false; // the check names a single body
 };
 
+// Measures one thing. The errors are only parts of a sentence, because run_checks puts "It could not be measured:" in front.
 double measure(const Document &document, const std::string &what, const std::vector<std::string> &of, const Scope &scope) {
     if (what == "bodies") return static_cast<double>(scope.bodies.size());
     if (!scope.shape) throw Error("there is no geometry yet");
@@ -151,6 +152,8 @@ void validate_check(const Document &document, const DesignCheck &check) {
     if (l.at_least && l.at_most && *l.at_least > *l.at_most) throw Error("\"at_least\" is larger than \"at_most\", so nothing could pass.");
 }
 
+// A check that can't be measured counts as failed, for example because its face is gone. Otherwise a rule could disappear without
+// anyone noticing.
 std::vector<CheckResult> run_checks(const Document &document) {
     perf::Zone zone(perf::Subsystem::Checking);
     std::vector<CheckResult> out;

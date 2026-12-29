@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// STEP files (feature IO-02), the format in which CAD programs exchange solids.
 #pragma once
 #include "geometry.hpp"
 

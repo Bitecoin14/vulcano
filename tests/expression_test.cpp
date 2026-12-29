@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Expressions with units, texts for messages, and starting other programs.
 #include "definitions.hpp"
 #include "error.hpp"
 #include "expression.hpp"

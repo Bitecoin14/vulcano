@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// How a sketch is solved. The equations are built by Task out of shapes and constraints, and solved by SplitSolver. The rest of
+// this file makes sure that the answer is right and that a refusal can be understood: check_operands before solving, deviation and
+// sound afterwards with formulas of our own, and explain if there is no solution.
 #include "sketch.hpp"
 
 #include "error.hpp"
@@ -76,6 +80,7 @@ class Points {
 public:
     static constexpr std::size_t kBuiltIn = 3; // origin, x_axis, y_axis
 
+    // Checks the shapes, moves them to where the last solve left them, and links the points that constraints put in the same place.
     Points(const Drawing &drawing, const Memory &memory) {
         shapes = {{"origin", Kind::Point, {0, 0}, true}, {"x_axis", Kind::Line, {0, 0, 1, 0}, true}, {"y_axis", Kind::Line, {0, 0, 0, 1}, true}};
         shapes.insert(shapes.end(), drawing.shapes.begin(), drawing.shapes.end());
@@ -418,6 +423,29 @@ public:
         return finish();
     }
 
+    // Dragging. Comes after run().
+    bool grab(const std::string &point) {
+        const Ref r = points_.find(point);
+        if (!points_.is_point(r)) throw Error(quoted(point) + " is not a point. Drag one of its ends, such as " + quoted(point + "." + (points_.is_circle(r) ? "centre" : "start")) + ".");
+        grip_ = at(r);
+        return solver_.start_drag(grip_);
+    }
+    void drag_to(Point2 target) {
+        const std::vector<double> before = values();
+        solver_.drag_to(target.x, target.y);
+        if (!sound()) set(before); // such as a line that would shrink to a point
+    }
+    Point2 grip() const { return now(grip_); }
+    std::vector<Shape> shapes() const {
+        const std::vector<Shape> all = current();
+        return {all.begin() + Points::kBuiltIn, all.end()};
+    }
+    Solution let_go() {
+        solver_.end_drag();
+        snap();
+        return finish();
+    }
+
 private:
     using Pointer = double *;
 
@@ -505,6 +533,8 @@ private:
         solver_.add([=]() mutable { return new GCS::ConstraintPerpendicular(a, b, c, d); }, tag);
     }
 
+    // Turns one constraint into equations for PlaneGCS. A size starts with the value it has in the drawing (see "size") and is
+    // changed later, when the shapes are in line.
     void add(const Constraint &c, const std::vector<Ref> &refs, int tag) {
         switch (c.rule) {
         case Rule::Coincident: { // points that lie on each other are already one
@@ -821,9 +851,29 @@ private:
     std::vector<std::pair<double *, double>> targets_, shifts_;
     std::vector<double> start_values_;
     std::vector<int> target_tags_;
+    GCS::Point grip_{}; // the point that is dragged
 };
 
 } // namespace
+
+struct Drag::Inside {
+    Drawing drawing; // Task refers to it
+    Task task;
+    bool can_move = false;
+    Inside(const Drawing &d, const Memory &memory) : drawing(d), task(drawing, memory) {}
+};
+Drag::Drag(const Drawing &drawing, const Memory &memory, const std::string &point) : in_(std::make_unique<Inside>(drawing, memory)) {
+    in_->task.run();
+    in_->can_move = in_->task.grab(point);
+}
+Drag::~Drag() = default;
+bool Drag::can_move() const { return in_->can_move; }
+void Drag::to(Point2 target) {
+    if (in_->can_move) in_->task.drag_to(target);
+}
+Point2 Drag::point() const { return in_->task.grip(); }
+std::vector<Shape> Drag::shapes() const { return in_->task.shapes(); }
+Solution Drag::finish() { return in_->task.let_go(); }
 
 bool has_value(Rule rule) { return rule >= Rule::Distance; }
 

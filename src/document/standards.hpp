@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Which standards a document follows. The data comes from the folder standards.
 #pragma once
 #include "definitions.hpp"
 

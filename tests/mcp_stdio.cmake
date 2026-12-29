@@ -19,7 +19,8 @@ say("tools/call" ",\"name\":\"import_file\",\"arguments\":{\"file\":\"Gehäuse.s
 say("tools/call" ",\"name\":\"describe_model\",\"arguments\":{}")
 say("tools/call" ",\"name\":\"render_view\",\"arguments\":{}")
 file(WRITE ${WORK}/input.txt "${input}")
-execute_process(COMMAND ${PROGRAM} mcp --allow ${WORK} INPUT_FILE ${WORK}/input.txt OUTPUT_VARIABLE output ERROR_VARIABLE errors RESULT_VARIABLE code TIMEOUT 60)
+# Without ENCODING, CMake on Windows reads the output in the code page of the console, which differs from one window to the next.
+execute_process(COMMAND ${PROGRAM} mcp --allow ${WORK} INPUT_FILE ${WORK}/input.txt OUTPUT_VARIABLE output ERROR_VARIABLE errors RESULT_VARIABLE code TIMEOUT 60 ENCODING UTF-8)
 if(NOT code EQUAL 0)
     message(FATAL_ERROR "The server ended with ${code}: ${errors}")
 endif()

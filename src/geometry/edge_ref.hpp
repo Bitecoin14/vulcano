@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// How a document remembers an edge. Without OCCT, so that everybody can use it. geometry/naming.cpp makes these and finds the edges
+// again.
 #pragma once
 #include <array>
 #include <set>

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// From a part to the things that src/render can draw.
 #pragma once
 #include "document.hpp"
 #include "render.hpp"

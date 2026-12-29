@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Joins shapes at their ends to loops, and checks that no two shapes cross. Then it sorts the loops: one inside another is a hole,
+// and one inside a hole is an outline again. Areas come from exact formulas for lines and arcs.
 #include "profile.hpp"
 
 #include "error.hpp"
@@ -8,125 +11,9 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
-#include <numbers>
 
 namespace cad::sketch {
 namespace {
-
-constexpr double kSame = 1e-6;     // mm; ends closer than this are one point
-constexpr double kNearEnd = 1e-3;  // mm; where two shapes are joined smoothly, rounding moves their crossing point this far
-constexpr double kPi = std::numbers::pi;
-
-double distance(Point2 a, Point2 b) { return std::hypot(a.x - b.x, a.y - b.y); }
-double cross(Point2 a, Point2 b) { return a.x * b.y - a.y * b.x; }
-Point2 operator-(Point2 a, Point2 b) { return {a.x - b.x, a.y - b.y}; }
-
-std::string place(Point2 p) {
-    const auto number = [](double v) {
-        const double rounded = std::round(v * 1000) / 1000;
-        return format(rounded == 0 ? 0 : rounded);
-    };
-    return "(" + number(p.x) + ", " + number(p.y) + ")";
-}
-
-double angle_at(const Edge &e, Point2 p) { return std::atan2(p.y - e.centre.y, p.x - e.centre.x); }
-Point2 at_angle(const Edge &e, double a) { return {e.centre.x + e.radius * std::cos(a), e.centre.y + e.radius * std::sin(a)}; }
-
-// Is a point on the circle within the arc?
-bool on_arc(const Edge &e, Point2 p) {
-    if (e.kind == Kind::Circle || distance(p, e.from) < kSame || distance(p, e.to) < kSame) return true;
-    double turned = angle_at(e, p) - angle_at(e, e.from);
-    if (!e.left_turn) turned = -turned;
-    while (turned < 0) turned += 2 * kPi;
-    return turned <= std::abs(e.sweep());
-}
-
-Point2 middle(const Edge &e) {
-    if (e.kind == Kind::Line) return {(e.from.x + e.to.x) / 2, (e.from.y + e.to.y) / 2};
-    if (e.kind == Kind::Circle) return at_angle(e, 1.0);
-    return at_angle(e, angle_at(e, e.from) + e.sweep() / 2);
-}
-
-struct Box {
-    double x0, y0, x1, y1;
-};
-Box box_of(const Edge &e) {
-    if (e.kind != Kind::Line) return {e.centre.x - e.radius, e.centre.y - e.radius, e.centre.x + e.radius, e.centre.y + e.radius};
-    return {std::min(e.from.x, e.to.x), std::min(e.from.y, e.to.y), std::max(e.from.x, e.to.x), std::max(e.from.y, e.to.y)};
-}
-bool apart(const Box &a, const Box &b) { return a.x1 < b.x0 - kSame || b.x1 < a.x0 - kSame || a.y1 < b.y0 - kSame || b.y1 < a.y0 - kSame; }
-
-// Points where two edges cross or touch. If they run along each other, the middle of that stretch, and "overlap" is set.
-std::vector<Point2> meet(const Edge &a, const Edge &b, bool &overlap) {
-    std::vector<Point2> out;
-    if (a.kind == Kind::Line && b.kind == Kind::Line) {
-        const Point2 u = a.to - a.from, v = b.to - b.from, w = b.from - a.from;
-        const double lu = std::hypot(u.x, u.y), lv = std::hypot(v.x, v.y), turn = cross(u, v) / (lu * lv);
-        const auto along = [&](Point2 p) { return ((p.x - a.from.x) * u.x + (p.y - a.from.y) * u.y) / lu; };
-        if (std::abs(turn) * std::min(lu, lv) < kSame) { // parallel
-            if (std::abs(cross(u, w)) / lu > kSame) return out;
-            const double from = std::max(0.0, std::min(along(b.from), along(b.to))), to = std::min(lu, std::max(along(b.from), along(b.to)));
-            if (to - from > kNearEnd) overlap = true, out.push_back({a.from.x + u.x / lu * (from + to) / 2, a.from.y + u.y / lu * (from + to) / 2});
-            else if (to - from > -kSame) out.push_back({a.from.x + u.x / lu * from, a.from.y + u.y / lu * from});
-            return out;
-        }
-        const double t = cross(w, v) / cross(u, v), s = cross(w, u) / cross(u, v);
-        if (t * lu > -kSame && (t - 1) * lu < kSame && s * lv > -kSame && (s - 1) * lv < kSame) out.push_back({a.from.x + t * u.x, a.from.y + t * u.y});
-        return out;
-    }
-    if (a.kind == Kind::Line || b.kind == Kind::Line) {
-        const Edge &l = a.kind == Kind::Line ? a : b, &c = a.kind == Kind::Line ? b : a;
-        const Point2 u = l.to - l.from;
-        const double length = std::hypot(u.x, u.y), off = cross(u, c.centre - l.from) / length;
-        if (std::abs(off) > c.radius + kSame) return out;
-        const double foot = ((c.centre.x - l.from.x) * u.x + (c.centre.y - l.from.y) * u.y) / length, half = std::sqrt(std::max(0.0, c.radius * c.radius - off * off));
-        for (const double t : {foot - half, foot + half}) {
-            const Point2 p{l.from.x + u.x / length * t, l.from.y + u.y / length * t};
-            if (t > -kSame && t < length + kSame && on_arc(c, p)) out.push_back(p);
-        }
-        return out;
-    }
-    const double d = distance(a.centre, b.centre);
-    if (d < kSame && std::abs(a.radius - b.radius) < kSame) { // the same circle
-        for (const Edge *e : {&a, &b}) {
-            const Edge &other = e == &a ? b : a;
-            for (const Point2 p : {middle(*e), e->from, e->to}) {
-                if (e->kind == Kind::Circle ? false : !on_arc(other, p)) continue;
-                const bool inside = other.kind == Kind::Circle || (distance(p, other.from) > kNearEnd && distance(p, other.to) > kNearEnd);
-                if (inside) overlap = true, out.push_back(p);
-                if (inside) return out;
-            }
-        }
-        return out;
-    }
-    if (d > a.radius + b.radius + kSame || d < std::abs(a.radius - b.radius) - kSame) return out;
-    const double x = (d * d + a.radius * a.radius - b.radius * b.radius) / (2 * d), h = std::sqrt(std::max(0.0, a.radius * a.radius - x * x));
-    const Point2 u{(b.centre.x - a.centre.x) / d, (b.centre.y - a.centre.y) / d};
-    for (const double s : {-h, h}) {
-        const Point2 p{a.centre.x + u.x * x - u.y * s, a.centre.y + u.y * x + u.x * s};
-        if (on_arc(a, p) && on_arc(b, p)) out.push_back(p);
-    }
-    return out;
-}
-
-void turn_around(Loop &loop) {
-    std::reverse(loop.begin(), loop.end());
-    for (Edge &e : loop) std::swap(e.from, e.to), e.left_turn = !e.left_turn;
-}
-
-// Inside the polygon through the corners, corrected by the pieces between each arc and its chord.
-bool contains(const Loop &loop, Point2 p) {
-    if (loop[0].kind == Kind::Circle) return distance(p, loop[0].centre) < loop[0].radius;
-    bool inside = false;
-    for (const Edge &e : loop) {
-        if ((e.from.y > p.y) != (e.to.y > p.y) && p.x < e.from.x + (p.y - e.from.y) / (e.to.y - e.from.y) * (e.to.x - e.from.x)) inside = !inside;
-        if (e.kind != Kind::Arc || distance(p, e.centre) >= e.radius) continue;
-        const Point2 chord = e.to - e.from;
-        const double here = cross(chord, p - e.from), arc = cross(chord, middle(e) - e.from);
-        if ((here > 0) == (arc > 0) && here != 0) inside = !inside;
-    }
-    return inside;
-}
 
 void check_crossings(const std::vector<Loop> &loops) {
     std::vector<const Edge *> edges;
@@ -155,14 +42,6 @@ void check_crossings(const std::vector<Loop> &loops) {
 
 } // namespace
 
-double Edge::sweep() const {
-    if (kind == Kind::Line) return 0;
-    if (kind == Kind::Circle) return left_turn ? 2 * kPi : -2 * kPi;
-    double a = std::atan2(to.y - centre.y, to.x - centre.x) - std::atan2(from.y - centre.y, from.x - centre.x);
-    if (left_turn) return a > 0 ? a : a + 2 * kPi;
-    return a < 0 ? a : a - 2 * kPi;
-}
-
 Area measure(const Loop &loop) {
     Area out;
     for (const Edge &e : loop) {
@@ -176,7 +55,7 @@ Area measure(const Loop &loop) {
         out.area += c / 2, out.moment_x += c * (e.from.x + e.to.x) / 6, out.moment_y += c * (e.from.y + e.to.y) / 6;
         if (e.kind != Kind::Arc) continue;
         // The piece between the chord and the arc.
-        const double a = r * r / 2 * (t - std::sin(t)), out_from_centre = 2.0 / 3 * std::pow(r * std::sin(t / 2), 3), direction = angle_at(e, e.from) + t / 2;
+        const double a = r * r / 2 * (t - std::sin(t)), out_from_centre = 2.0 / 3 * std::pow(r * std::sin(t / 2), 3), direction = std::atan2(e.from.y - e.centre.y, e.from.x - e.centre.x) + t / 2;
         out.area += a, out.moment_x += a * e.centre.x + out_from_centre * std::cos(direction), out.moment_y += a * e.centre.y + out_from_centre * std::sin(direction);
     }
     return out;
@@ -212,16 +91,10 @@ std::pair<double, double> reach(const Profile &profile, Point2 point, Point2 dir
     return {low, high};
 }
 
+// Four steps: number the places where ends meet, refuse branches and open ends, follow each outline around, and find out which one
+// lies in which.
 Profile find_profile(const std::vector<Shape> &shapes) {
-    std::vector<Edge> edges;
-    for (const Shape &s : shapes) {
-        if (s.construction || s.kind == Kind::Point) continue;
-        Edge e{s.name, s.kind, {}, {}, {}, 0, true};
-        if (s.kind == Kind::Line) e.from = s.point(0), e.to = s.point(1);
-        else e.centre = s.point(0), e.radius = s.at.back(), e.left_turn = !s.clockwise;
-        if (s.kind == Kind::Arc) e.from = s.point(1), e.to = s.point(2);
-        edges.push_back(e);
-    }
+    const std::vector<Edge> edges = edges_of(shapes);
     if (edges.empty()) throw Error("The sketch has no outline yet. Points and construction shapes don't count.");
 
     // Number the places where ends meet.

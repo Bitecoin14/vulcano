@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
+//
+// Calls into the kernel that can fail go through this, so that everybody else only has to know cad::Error.
 #pragma once
 #include "error.hpp"
 
