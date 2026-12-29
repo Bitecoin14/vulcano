@@ -4,7 +4,9 @@
 #include "expression.hpp"
 #include "process.hpp"
 
+#include <chrono>
 #include <numbers>
+#include <thread>
 #include <utility>
 
 #include <catch2/catch_test_macros.hpp>
@@ -16,6 +18,14 @@ using namespace cad;
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::MessageMatches;
 using Catch::Matchers::WithinRel;
+
+// Not tests, but the other programs for the next one. They end by themselves in case somebody starts them.
+TEST_CASE("Uses the processor all the time", "[.busy]") {
+    for (const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10); std::chrono::steady_clock::now() < end;) {}
+}
+TEST_CASE("Mostly waits, and works a little in between", "[.waiting]") {
+    for (int i = 0; i < 200; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+}
 
 TEST_CASE("Other programs are stopped when they take too long", "[base]") {
 #ifdef _WIN32
@@ -33,12 +43,14 @@ TEST_CASE("Other programs are stopped when they take too long", "[base]") {
     // One that does nothing is stopped sooner, and one that works is not.
     limits.idle = 0.5;
     CHECK(run_process(program, slow, limits).ended == Ended::Stuck);
-    limits.seconds = 1.5;
+    limits.seconds = 2, limits.idle = 1;
 #ifdef _WIN32
-    CHECK(run_process("C:/Windows/System32/where.exe", {"/R", "C:\\Windows", "no such file"}, limits).ended != Ended::Stuck);
+    const auto self = program_folder() / "cad_tests.exe";
 #else
-    CHECK(run_process("/bin/sh", {"-c", "while :; do :; done"}, limits).ended == Ended::TooSlow);
+    const auto self = program_folder() / "cad_tests";
 #endif
+    CHECK(run_process(self, {"[.busy]"}, limits).ended == Ended::TooSlow);
+    CHECK(run_process(self, {"[.waiting]"}, limits).ended == Ended::TooSlow); // as when reading from a slow disk
     CHECK((done.ended == Ended::Normally && done.code == 0));
     CHECK(run_process("no such program", {}, {}).ended == Ended::NotStarted);
 }
