@@ -42,10 +42,14 @@ void write_safely(const std::filesystem::path &path, const std::string &content,
     fs::path next = path, backup = path;
     next += ".new";
     backup += ".bak";
-    const auto fail = [&](const std::string &why) {
+    const auto fail = [&](std::string why, const std::string &help = {}) {
         std::error_code ignored;
         fs::remove(next, ignored);
-        throw Error("Could not write \"" + to_utf8(path) + "\"" + why + ". The previous file is unchanged.");
+        while (why.ends_with('.') || why.ends_with(' ')) why.pop_back(); // Windows ends its messages with a full stop
+        throw Error("Could not write \"" + to_utf8(path) + "\"" + why + "." + help + (fs::exists(path, ignored) ? " The previous file is unchanged." : ""));
+    };
+    const auto system_says = [&](const std::error_code &e) {
+        fail(": " + e.message(), e == std::errc::permission_denied ? " Another program may have it open, or a virus scanner may protect this folder. Close the other program, allow Vulcano in the scanner, or choose another folder." : "");
     };
     {
         const File file = open(next, true);
@@ -66,9 +70,9 @@ void write_safely(const std::filesystem::path &path, const std::string &content,
             throw;
         }
     if (keep_backup && fs::exists(path, error)) fs::copy_file(path, backup, fs::copy_options::overwrite_existing, error);
-    if (error) fail(": " + error.message());
+    if (error) system_says(error);
     fs::rename(next, path, error); // replaces the old file in one step
-    if (error) fail(": " + error.message());
+    if (error) system_says(error);
 }
 
 std::string read_file(const std::filesystem::path &path) {

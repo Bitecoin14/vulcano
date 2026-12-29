@@ -7,6 +7,8 @@
 #include "files.hpp"
 #include "perf.hpp"
 #include "process.hpp"
+#include "query.hpp"
+#include "scene.hpp"
 #include "session.hpp"
 #include "step.hpp"
 #include "stl.hpp"
@@ -181,6 +183,20 @@ const std::vector<Benchmark> &all() {
              Session s;
              must(s, part(50));
              return Work([body = s.document().body(), file = f.path / "a.stl"] { io::export_stl(body, file, {}); });
+         }},
+        {"picture", "Draw a part with 50 features, with labels", [](const Folder &) {
+             Session s;
+             must(s, part(50));
+             return Work([document = s.document()] {
+                 render::Options options;
+                 options.labels = true;
+                 render::png(render::draw(scene(document, options.width), options).picture);
+             });
+         }},
+        {"find_edges", "Search a part with 50 features for edges", [](const Folder &) {
+             Session s;
+             must(s, part(50));
+             return Work([document = s.document()] { find_geometry(document, {{"what", "edges"}, {"corner", "inside"}}); });
          }},
     };
     return list;

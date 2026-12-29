@@ -4,7 +4,7 @@ set_target_properties(cad_worker PROPERTIES OUTPUT_NAME vulcano-worker)
 target_link_libraries(cad_worker PRIVATE cad_document)
 
 add_executable(vulcano cli/main.cpp)
-target_link_libraries(vulcano PRIVATE cad_commands cad_io)
+target_link_libraries(vulcano PRIVATE cad_commands cad_io cad_mcp)
 add_dependencies(vulcano cad_worker)
 
 # Benchmarks for scripts/bench.py. Not part of the installed program.

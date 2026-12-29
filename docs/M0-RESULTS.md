@@ -113,8 +113,8 @@ method. Larger groups that can't be split stay as slow as before.
 - **Always create the mesh ourselves** before showing a shape. Without one, OCCT quietly draws a wireframe.
 - **Always pass the selection mode when displaying a shape.** If it is added later, the shape can't be selected.
 - **Use our own light.** The default one makes the three visible sides of a box look the same.
-- **Pictures on a Linux server need a virtual screen** (`xvfb`), because Microsoft's package builds OCCT for X11 only. Decide in M2
-  whether to turn on OCCT's EGL option, which would remove this need.
+- **OCCT's own pictures on a Linux server need a virtual screen** (`xvfb`), because Microsoft's package builds OCCT for X11 only. Since M2,
+  pictures for AI and files are drawn by our own code in `src/render`, which needs neither a screen nor a graphics card.
 
 ### Cancelling long operations
 

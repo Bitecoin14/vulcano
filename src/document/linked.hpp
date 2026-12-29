@@ -88,7 +88,7 @@ Assembly load_assembly(const std::filesystem::path &path);
 Drawing load_drawing(const std::filesystem::path &path);
 
 // Used by all three: the start of the file, reading model.json, and bringing older versions up to date.
-constexpr int kFormatVersion = 2;
+constexpr int kFormatVersion = 3;
 Json heading_json(const char *format, const Heading &heading);
 Heading heading_from_json(const Json &json, const char *format);
 Json read_model(const std::filesystem::path &path, std::map<std::string, std::string> *files = nullptr);

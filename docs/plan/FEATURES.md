@@ -199,7 +199,7 @@ also works in the GUI. Anything that appears on a drawing also needs its standar
 | AI-01 | Command schemas | Machine-readable definition of every command | M1 |
 | AI-02 | Command line | Run scripts, convert, measure, profile, without a window | M1 |
 | AI-03 | MCP server | Tools listed in PLAN.md section 7 | M2 |
-| AI-04 | Geometry queries | Find faces and edges by description, returning stable names | M2 |
+| AI-04 | Geometry queries | Find faces and edges by conditions, returning stable names | M2 |
 | AI-05 | Offscreen rendering | Images from chosen angles, with optional labels and dimensions | M2 |
 | AI-06 | Dry run | Validate and preview a batch without applying it | M2 |
 | AI-07 | Permissions | Allowed folders; read-only, ask-first or automatic mode | M2 |

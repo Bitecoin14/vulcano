@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "perf_report.hpp"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace cad::perf {
@@ -120,6 +121,38 @@ std::string to_html(const std::vector<Event> &events, std::string_view title, co
     std::string page = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
                        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Performance report</title>";
     return page + kStyle + "</head><body>" + kBody + data + kScript + "</body></html>\n";
+}
+
+Summary summarise(const std::vector<Event> &events, const std::map<std::uint32_t, std::string> &feature_names) {
+    std::vector<const Event *> order;
+    for (const Event &e : events) order.push_back(&e);
+    std::sort(order.begin(), order.end(), [](const Event *a, const Event *b) { return a->start_ns != b->start_ns ? a->start_ns < b->start_ns : a->duration_ns > b->duration_ns; });
+    std::map<std::uint16_t, std::vector<const Event *>> open; // for every thread, the operations that are running
+    std::map<const Event *, double> own;
+    for (const Event *e : order) {
+        auto &stack = open[e->thread];
+        while (!stack.empty() && stack.back()->start_ns + stack.back()->duration_ns <= e->start_ns) stack.pop_back();
+        if (!stack.empty()) own[stack.back()] -= static_cast<double>(e->duration_ns) / 1e6;
+        own[e] += static_cast<double>(e->duration_ns) / 1e6;
+        stack.push_back(e);
+    }
+    std::map<std::string, Cost> subsystems, features;
+    Summary out;
+    for (const Event *e : order) {
+        const double ms = own[e];
+        const auto known = feature_names.find(e->feature);
+        const std::string feature = e->feature == 0 ? "not tied to a feature" : known == feature_names.end() ? "a removed feature" : known->second;
+        out.total_ms += ms;
+        for (Cost *c : {&subsystems[std::string(kSubsystemNames[static_cast<std::size_t>(e->subsystem)])], &features[feature]}) c->ms += ms, ++c->count;
+    }
+    const auto ranked = [](const std::map<std::string, Cost> &costs) {
+        std::vector<Cost> list;
+        for (const auto &[name, cost] : costs) list.push_back({name, cost.ms, cost.count});
+        std::stable_sort(list.begin(), list.end(), [](const Cost &a, const Cost &b) { return a.ms > b.ms; });
+        return list;
+    };
+    out.subsystems = ranked(subsystems), out.features = ranked(features);
+    return out;
 }
 
 } // namespace cad::perf

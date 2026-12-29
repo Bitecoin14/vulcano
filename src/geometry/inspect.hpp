@@ -19,6 +19,17 @@ struct Item {
 };
 Item inspect(const Shape &shape, const std::string &what);
 
+// One face, or one edge between two faces (feature AI-04).
+struct Listed {
+    std::vector<std::string> faces; // the name of the face, or of the two at the edge
+    Item item;
+    Vec3 position; // the middle of a face or line, or the centre of a circle. For edges, "near" finds them by it
+    std::string corner; // of edges: "outside" like on a box, "inside" like in a pocket, or "smooth" like beside a fillet
+    std::string round;  // of cylinders that go all the way round: "hole", or "shaft" if the material is inside
+};
+std::vector<Listed> list_faces(const Shape &shape); // one entry for each name
+std::vector<Listed> list_edges(const Shape &shape); // one for each edge, without the seams of round faces
+
 struct Between {
     double distance = 0; // the shortest one, and where it is
     Vec3 from, to;

@@ -20,13 +20,15 @@ Faster while working: `cmake --build ~/build/linux --target vulcano cad_tests`, 
 | `src/sketch` | Solving sketches and finding their outlines. No OCCT |
 | `src/geometry` | The only place for modelling with OCCT: shapes with named faces, booleans, fillets, meshes, measuring, checks |
 | `src/document` | Command definitions, parts, parameters, features, bodies, file formats ([FILE-FORMAT.md](docs/FILE-FORMAT.md)) |
-| `src/commands` | Running commands, undo, journal |
+| `src/render` | Pictures without a window or graphics card, and PNG files. No OCCT |
+| `src/commands` | Running commands, undo, journal, describing a model |
+| `src/mcp` | The server for AI programs: protocol, tools, permissions |
 | `src/io` | STEP and STL |
 | `apps/cli` | The `vulcano` program |
 | `apps/worker` | `vulcano-worker`, which reads STEP files so that a damaged one can't crash `vulcano` |
 | `apps/bench` | Benchmarks, run by `scripts/bench.py` |
 | `standards` | The standards packs: editions, and later values and rules |
-| `tests` | Tests for `src` |
+| `tests` | Tests for `src`, and in `tests/ai` the tasks for AI models |
 | `prototypes` | M0 experiments with their measurements. Kept as tests of the risky parts |
 | `third_party` | FreeCAD's two solvers. **Never change these files** |
 
@@ -43,9 +45,10 @@ Faster while working: `cmake --build ~/build/linux --target vulcano cad_tests`, 
 - **Messages to the user** say what is wrong and what helps, with names and numbers.
 - **Same input, same result:** nothing may depend on memory addresses, hash order or thread timing.
 - **New command:** add it to `src/document/definitions.cpp`, handle it in `document.cpp` or `session.cpp`, and add a working and a
-  failing example to `tests/commands_test.cpp`.
+  failing example to `tests/commands_test.cpp`. `example()` in `definitions.cpp` needs one that AI programs can copy.
+- **New tool for AI:** `src/mcp/tools.cpp`. A file name from outside must go through `Access::check`, also inside commands.
 - **Measure before optimising:** `vulcano profile script.json report.html`, and `scripts/bench.py` to compare two builds. On Windows, ignore the
   first run after a build; it is much slower. If new programs don't start at all, look at the virus scanner first.
 - **Test on both systems** before calling something finished.
 
-Status: [docs/M1-STATUS.md](docs/M1-STATUS.md). Plan: [PLAN.md](PLAN.md).
+Status: [docs/M1-STATUS.md](docs/M1-STATUS.md), [docs/M2-STATUS.md](docs/M2-STATUS.md). Plan: [PLAN.md](PLAN.md).

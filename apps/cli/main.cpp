@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // The command line (feature AI-02). Everything works without a window.
+#include "describe.hpp"
 #include "error.hpp"
-#include "inspect.hpp"
 #include "linked.hpp"
+#include "server.hpp"
 #include "perf_report.hpp"
+#include "query.hpp"
+#include "scene.hpp"
 #include "session.hpp"
 #include "step.hpp"
 #include "stl.hpp"
@@ -15,9 +18,14 @@
 #include <iostream>
 
 #ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
 #include <windows.h>
-
+// after windows.h
 #include <shellapi.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
 #endif
 
 using namespace cad;
@@ -30,17 +38,32 @@ const char *const kHelp = R"(Usage:
   vulcano convert <from> <to> [options]   Turn a part, STEP or STL file into a part, STEP or STL file
   vulcano measure <part> <face> [<face>]  Measure a face, or the distance and angle between two. An edge is written as
                                           "face & face": the two faces that meet there
+  vulcano find <part> <query>             Find faces or edges, such as '{"what": "edges", "side": "top"}'
+  vulcano render <part> <picture.png>     Draw a picture. Options: --view, --size, --labels, --dimensions, --hidden,
+                                          --highlight, --zoom
   vulcano profile <script.json or part> <report.html>
                                           Calculate everything and show where the time goes. Also writes
                                           <report>.trace.json for https://ui.perfetto.dev
   vulcano recover <journal> [options]     Restore the work from a recovery file
   vulcano commands                        Describe all commands as JSON Schema
+  vulcano mcp [<part>] [options]          Let an AI client work on a part. The client starts this command itself and talks to it
+                                          through standard input and output (Model Context Protocol). Opens no network port
 
 Options:
   --save <part.vpart>     Save the part
   --step <file.step>      Export as STEP and compare the file with the model
   --stl <file.stl>        Export as STL, check the triangles and read the file back
   --tolerance <mm>        Largest distance between the STL file and the real surface. Default: 0.05
+  --view <name>           For pictures: iso, front, back, left, right, top, bottom, iso_left, iso_back, iso_back_left, iso_below
+  --size <width>x<height> For pictures, in pixels. Default: 900x700
+  --labels                Number the faces, and print which is which
+  --dimensions            Show the overall size
+  --hidden                Also draw hidden edges, dashed
+  --highlight <name>      Colour a face, or all faces of a feature. Can be repeated
+  --zoom <name>           Fill the picture with a face, or with all faces of a feature. Can be repeated
+  --allow <folder>        For mcp: files in this folder may be read and written. Can be repeated. Default: no files
+  --ask                   For mcp: ask the user before every change. Needs a client that can show questions
+  --read-only             For mcp: the AI can look, measure and try things out, but change nothing
   --json                  Print the result as JSON
 )";
 
@@ -49,13 +72,35 @@ struct Options {
     std::string save, step, stl;
     double tolerance = 0.05;
     bool json = false;
+    render::Options picture;
+    mcp::Mode mode = mcp::Mode::Automatic;
+    std::vector<std::filesystem::path> folders;
 };
 
 Options parse(const std::vector<std::string> &args) {
     Options o;
     for (std::size_t i = 2; i < args.size(); ++i) {
         const std::string &a = args[i];
+        const auto next = [&](const char *what) -> const std::string & {
+            if (++i >= args.size()) throw Error(a + " needs " + what + ".");
+            return args[i];
+        };
         if (a == "--json") o.json = true;
+        else if (a == "--allow") o.folders.push_back(from_utf8(next("a folder")));
+        else if (a == "--ask" || a == "--read-only" || a == "--automatic") {
+            const mcp::Mode mode = a == "--ask" ? mcp::Mode::Ask : a == "--read-only" ? mcp::Mode::ReadOnly : mcp::Mode::Automatic;
+            if (o.mode != mcp::Mode::Automatic && o.mode != mode) throw Error("--ask, --read-only and --automatic can't be combined.");
+            o.mode = mode;
+        } else if (a == "--labels") o.picture.labels = true;
+        else if (a == "--dimensions") o.picture.dimensions = true;
+        else if (a == "--hidden") o.picture.hidden = true;
+        else if (a == "--view") o.picture.view = next("the name of a view");
+        else if (a == "--highlight") o.picture.highlight.push_back(next("the name of a face or feature"));
+        else if (a == "--zoom") o.picture.zoom.push_back(next("the name of a face or feature"));
+        else if (a == "--size") {
+            char rest = 0;
+            if (std::sscanf(next("a size such as 900x700").c_str(), "%5dx%5d%c", &o.picture.width, &o.picture.height, &rest) != 2) throw Error("\"" + args[i] + "\" is not a size such as 900x700.");
+        }
         else if (a == "--save" || a == "--step" || a == "--stl" || a == "--tolerance") {
             if (++i >= args.size()) throw Error(a + (a == "--tolerance" ? " needs a length." : " needs a file name."));
             if (a == "--tolerance") o.tolerance = to_length(evaluate(args[i], {}), "tolerance");
@@ -76,8 +121,6 @@ Session run_script(const std::string &file, std::vector<std::string> &notes) {
     return session;
 }
 
-Json point(const Vec3 &v) { return {v.x, v.y, v.z}; }
-
 std::string ending(const std::string &file) {
     std::string e = to_utf8(from_utf8(file).extension());
     for (char &c : e) c = static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
@@ -94,122 +137,84 @@ Session open(const std::string &file, std::vector<std::string> &notes) {
     return session;
 }
 
-std::string short_text(double v) {
-    const double rounded = std::round(v * 1e6) / 1e6;
-    return format(rounded == 0 ? 0 : rounded);
-}
-std::string text(const Vec3 &v) { return "(" + short_text(v.x) + ", " + short_text(v.y) + ", " + short_text(v.z) + ")"; }
-double degrees(double radians) { return radians * 180 / 3.14159265358979323846; }
+std::string text(const Json &v) { return "(" + short_text(v[0]) + ", " + short_text(v[1]) + ", " + short_text(v[2]) + ")"; }
 
 int measure(const geometry::Shape &body, const Options &options) {
-    Json out = Json::object(), items = Json::array();
-    std::string lines;
-    const auto line = [&](const std::string &what, const std::string &value) { lines += what + std::string(10 - std::min<std::size_t>(what.size(), 9), ' ') + value + "\n"; };
-    for (std::size_t i = 1; i < options.plain.size(); ++i) {
-        const geometry::Item item = geometry::inspect(body, options.plain[i]);
-        Json j{{"what", options.plain[i]}, {"kind", item.kind}, {"pieces", item.pieces}};
-        line(options.plain[i] + ":", item.kind + (item.pieces > 1 ? " in " + std::to_string(item.pieces) + " pieces" : ""));
-        if (item.area > 0) j["area_mm2"] = item.area, line("  Area", short_text(item.area) + " mm2");
-        if (item.length > 0) j["length_mm"] = item.length, line("  Length", short_text(item.length) + " mm");
-        if (item.radius) j["radius_mm"] = *item.radius, line("  Radius", short_text(*item.radius) + " mm (diameter " + short_text(2 * *item.radius) + " mm)");
-        if (item.direction) j["direction"] = point(*item.direction), line(item.kind == "flat face" ? "  Normal" : "  Axis", text(*item.direction));
-        if (item.position) j["position_mm"] = point(*item.position);
-        items.push_back(j);
+    const Json out = measure_items(body, {options.plain.begin() + 1, options.plain.end()});
+    if (options.json) {
+        std::cout << out.dump(2) << "\n";
+        return 0;
     }
-    out["items"] = items;
-    if (options.plain.size() == 3) {
-        const geometry::Between b = geometry::inspect(body, options.plain[1], options.plain[2]);
-        out["distance_mm"] = b.distance, out["from_mm"] = point(b.from), out["to_mm"] = point(b.to);
-        lines += "Between them:\n";
-        line("  Shortest", short_text(b.distance) + " mm, from " + text(b.from) + " to " + text(b.to));
-        if (b.angle) out["angle_deg"] = degrees(*b.angle), line("  Angle", short_text(degrees(*b.angle)) + " deg");
-        if (b.spacing) out["spacing_mm"] = *b.spacing, line("  Spacing", short_text(*b.spacing) + " mm between the parallel planes, axes or lines");
+    const auto line = [&](const std::string &what, const std::string &value) { std::cout << what << std::string(10 - std::min<std::size_t>(what.size(), 9), ' ') << value << "\n"; };
+    for (const Json &item : out["items"]) {
+        const int pieces = item["pieces"];
+        const std::string kind = item["kind"];
+        line(item["what"].get<std::string>() + ":", kind + (pieces > 1 ? " in " + std::to_string(pieces) + " pieces" : ""));
+        if (item.contains("area_mm2")) line("  Area", short_text(item["area_mm2"]) + " mm2");
+        if (item.contains("length_mm")) line("  Length", short_text(item["length_mm"]) + " mm");
+        if (item.contains("radius_mm")) line("  Radius", short_text(item["radius_mm"]) + " mm (diameter " + short_text(2 * item["radius_mm"].get<double>()) + " mm)");
+        if (item.contains("direction")) line(kind == "flat face" ? "  Normal" : "  Axis", text(item["direction"]));
     }
-    std::fputs((options.json ? out.dump(2) + "\n" : lines).c_str(), stdout);
+    if (!out.contains("distance_mm")) return 0;
+    std::cout << "Between them:\n";
+    line("  Shortest", short_text(out["distance_mm"]) + " mm, from " + text(out["from_mm"]) + " to " + text(out["to_mm"]));
+    if (out.contains("angle_deg")) line("  Angle", short_text(out["angle_deg"]) + " deg");
+    if (out.contains("spacing_mm")) line("  Spacing", short_text(out["spacing_mm"]) + " mm between the parallel planes, axes or lines");
     return 0;
 }
 
 // Prints the model's measures and problems, writes the requested files, and returns the exit code.
 int finish(const Session &session, const Options &options, std::vector<std::string> notes) {
     const Document &document = session.document();
-    bool good = true;
-    Json problems = Json::array();
-    for (const Feature &f : document.features)
-        if (!f.problem.empty()) problems.push_back(f.name + ": " + f.problem), good = false;
-    Json meshes = Json::array();
-    for (const Feature &f : document.features) {
-        if (!f.imported || !f.imported->mesh) continue;
-        const geometry::MeshMeasures m = geometry::measure(*f.imported->mesh);
-        meshes.push_back({{"name", f.name}, {"triangles", f.imported->mesh->triangles.size()}, {"closed", m.open == 0}, {"pieces", m.pieces}, {"volume_mm3", m.volume}, {"area_mm2", m.area}, {"low_mm", point(m.low)}, {"high_mm", point(m.high)}});
-        if (!options.json)
-            std::printf("Mesh    %s: %zu triangles, %s, %.3f x %.3f x %.3f mm, volume %.3f mm3\n", f.name.c_str(), f.imported->mesh->triangles.size(), m.open ? "NOT closed" : "closed", m.high.x - m.low.x, m.high.y - m.low.y, m.high.z - m.low.z, m.volume);
-    }
-    std::vector<Body> bodies = document.bodies();
-    const bool several = bodies.size() > 1;
-    if (bodies.empty() && meshes.empty()) bodies.emplace_back(); // the check says that there is nothing. A part can consist of a mesh only
-    Json body_list = Json::array();
-    for (const Body &b : bodies) {
-        for (const geometry::Issue &issue : geometry::check(b.shape)) {
-            const std::string line = (several ? b.name + ": " : "") + issue.text;
-            if (!issue.error) notes.push_back(line);
-            else problems.push_back(line), good = false;
+    const ModelReport report = check_model(document, std::move(notes));
+    Json out = report.json;
+    const auto number = [](const Json &v) { return v.get<double>(); };
+    const auto size = [&](const Json &m, int i) { return number(m["high_mm"][i]) - number(m["low_mm"][i]); };
+    if (!options.json) {
+        for (const Json &m : out.value("meshes", Json::array()))
+            std::printf("Mesh    %s: %zu triangles, %s, %.3f x %.3f x %.3f mm, volume %.3f mm3\n", m["name"].get<std::string>().c_str(), m["triangles"].get<std::size_t>(), m["closed"].get<bool>() ? "closed" : "NOT closed", size(m, 0), size(m, 1), size(m, 2),
+                        number(m["volume_mm3"]));
+        if (out["bodies"].size() > 1)
+            for (const Json &b : out["bodies"]) std::printf("Body    %s: volume %.3f mm3, %d faces\n", b["name"].get<std::string>().c_str(), number(b["volume_mm3"]), b["faces"].get<int>());
+        for (const Json &s : out.value("sketches", Json::array())) {
+            const int freedom = s["freedom"];
+            const std::string state = freedom == 0 ? "fully defined" : std::to_string(freedom) + (freedom == 1 ? " value" : " values") + " can still change (" + listed(s["loose"].get<std::vector<std::string>>(), 5) + ")";
+            const std::string outline = s["closed"].get<bool>() ? "Area " + format(std::round(number(s["area_mm2"]) * 1000) / 1000) + " mm2." : s["open"].get<std::string>();
+            std::printf("Sketch  %s: %s. %s\n", s["name"].get<std::string>().c_str(), state.c_str(), outline.c_str());
         }
-        if (!b.shape) continue;
-        const geometry::Measures m = geometry::measure(b.shape);
-        body_list.push_back({{"name", b.name}, {"volume_mm3", m.volume}, {"faces", m.faces}, {"solids", m.solids}, {"low_mm", point(m.low)}, {"high_mm", point(m.high)}});
-        if (several && !options.json) std::printf("Body    %s: volume %.3f mm3, %d faces\n", b.name.c_str(), m.volume, m.faces);
-    }
-    Json sketches = Json::array();
-    for (const Feature &f : document.features) {
-        if (!f.sketch) continue;
-        const sketch::Solution &s = f.sketch->solution;
-        const bool closed = f.sketch->open.empty();
-        Json shapes = Json::object();
-        for (const sketch::Shape &shape : s.shapes) shapes[shape.name] = shape.at;
-        sketches.push_back({{"name", f.name}, {"freedom", s.freedom}, {"loose", s.loose}, {"closed", closed}, {"outlines", f.sketch->profile.regions.size()}, {"area_mm2", sketch::measure(f.sketch->profile).area}, {"shapes", shapes}});
-        if (!closed) sketches.back()["open"] = f.sketch->open;
-        if (options.json) continue;
-        const std::string state = s.freedom == 0 ? "fully defined" : std::to_string(s.freedom) + (s.freedom == 1 ? " value" : " values") + " can still change (" + listed(s.loose, 5) + ")";
-        std::printf("Sketch  %s: %s. %s\n", f.name.c_str(), state.c_str(), closed ? ("Area " + format(std::round(sketches.back()["area_mm2"].get<double>() * 1000) / 1000) + " mm2.").c_str() : f.sketch->open.c_str());
-    }
-    Json out{{"ok", good}, {"problems", problems}, {"notes", notes}, {"features", document.feature_names()}};
-    if (!sketches.empty()) out["sketches"] = sketches;
-    if (!meshes.empty()) out["meshes"] = meshes;
-    out["bodies"] = body_list;
-    if (document.body()) {
-        const geometry::Measures m = geometry::measure(document.body());
-        out["measures"] = {{"volume_mm3", m.volume}, {"area_mm2", m.area}, {"centre_mm", point(m.centre)}, {"low_mm", point(m.low)}, {"high_mm", point(m.high)}, {"solids", m.solids}, {"faces", m.faces}, {"edges", m.edges}};
-        if (const auto density = document.part.find("density"); density != document.part.end())
-            out["measures"]["mass_kg"] = m.volume * 1e-9 * to_number(evaluate(density->second, lookup_in(parameter_values(document))), "density");
-        if (!options.json) {
-            std::printf("Size    %.3f x %.3f x %.3f mm\nVolume  %.3f mm3\nArea    %.3f mm2\n", m.high.x - m.low.x, m.high.y - m.low.y, m.high.z - m.low.z, m.volume, m.area);
-            if (out["measures"].contains("mass_kg")) std::printf("Mass    %.4f kg\n", out["measures"]["mass_kg"].get<double>());
-            std::printf("Faces   %d\n", m.faces);
+        if (out.contains("measures")) {
+            const Json &m = out["measures"];
+            std::printf("Size    %.3f x %.3f x %.3f mm\nVolume  %.3f mm3\nArea    %.3f mm2\n", size(m, 0), size(m, 1), size(m, 2), number(m["volume_mm3"]), number(m["area_mm2"]));
+            if (m.contains("mass_kg")) std::printf("Mass    %.4f kg\n", number(m["mass_kg"]));
+            std::printf("Faces   %d\n", m["faces"].get<int>());
         }
     }
+    const Json &problems = report.json["problems"];
+    const bool good = report.sound && report.as_wanted;
     if (!options.save.empty()) save(document, from_utf8(options.save));
     if (!options.stl.empty()) {
-        if (!good) throw Error("The model has problems, so it was not exported: " + problems[0].get<std::string>());
-        const auto report = io::export_stl(document.body(), from_utf8(options.stl), {options.tolerance});
-        out["stl"] = {{"file", options.stl}, {"bytes", report.bytes}, {"triangles", report.triangles}, {"deviation_mm", report.deviation}};
-        if (!options.json) std::printf("STL     %s, %zu triangles, at most %.4f mm from the real surface\n", options.stl.c_str(), report.triangles, report.deviation);
+        if (!report.sound) throw Error("The model has problems, so it was not exported: " + problems[0].get<std::string>());
+        const auto result = io::export_stl(document.body(), from_utf8(options.stl), {options.tolerance});
+        out["stl"] = {{"file", options.stl}, {"bytes", result.bytes}, {"triangles", result.triangles}, {"deviation_mm", result.deviation}};
+        if (!options.json) std::printf("STL     %s, %zu triangles, at most %.4f mm from the real surface\n", options.stl.c_str(), result.triangles, result.deviation);
     }
     if (!options.step.empty()) {
-        if (!good) throw Error("The model has problems, so it was not exported: " + problems[0].get<std::string>());
+        if (!report.sound) throw Error("The model has problems, so it was not exported: " + problems[0].get<std::string>());
         const auto part = [&](const char *name) {
             const auto it = document.part.find(name);
             return it == document.part.end() ? std::string() : it->second;
         };
         io::StepInfo info{part("number"), part("title"), part("revision"), part("author")};
         if (info.number.empty()) info.number = to_utf8(from_utf8(options.step).stem());
-        const auto report = io::export_step(document.body(), from_utf8(options.step), info);
-        out["step"] = {{"file", options.step}, {"bytes", report.bytes}, {"same_when_read_back", true}};
-        if (!options.json) std::printf("STEP    %s, %.1f KB, same geometry when read back\n", options.step.c_str(), static_cast<double>(report.bytes) / 1024);
+        const auto result = io::export_step(document.body(), from_utf8(options.step), info);
+        out["step"] = {{"file", options.step}, {"bytes", result.bytes}, {"same_when_read_back", true}};
+        if (!options.json) std::printf("STEP    %s, %.1f KB, same geometry when read back\n", options.step.c_str(), static_cast<double>(result.bytes) / 1024);
     }
     if (options.json) std::cout << out.dump(2) << "\n";
     else {
-        for (const std::string &n : notes) std::printf("Note    %s\n", n.c_str());
+        for (const Json &n : out["notes"]) std::printf("Note    %s\n", n.get<std::string>().c_str());
         for (const Json &p : problems) std::printf("Problem %s\n", p.get<std::string>().c_str());
+        for (const Json &c : out.value("design_checks", Json::array())) std::printf("%s %s: %s\n", c["passed"].get<bool>() ? "Passed " : "Failed ", c["name"].get<std::string>().c_str(), c["text"].get<std::string>().c_str());
         std::puts(good ? "Checks  all passed" : "Checks  FAILED");
     }
     return good ? 0 : 1;
@@ -229,6 +234,35 @@ int check_links(const std::string &title, const std::vector<std::pair<std::strin
     if (options.json) std::cout << Json{{"ok", good}, {"links", list}}.dump(2) << "\n";
     else std::printf("%s\n%sChecks  %s\n", title.c_str(), lines.c_str(), good ? "all passed" : "FAILED");
     return good ? 0 : 1;
+}
+
+// Messages must be the only thing on standard output, but the geometry kernel sometimes writes there as well. So the server keeps
+// the real output for itself, and everything else goes to the error output.
+int serve(const Options &options) {
+    std::ios::sync_with_stdio(false); // reads long messages much faster
+#ifdef _WIN32
+    const int real = _dup(1);
+    if (real < 0 || _dup2(2, 1) != 0) throw Error("The standard output can't be used.");
+    _setmode(real, _O_BINARY), _setmode(0, _O_BINARY); // no changed line ends
+    std::FILE *out = _fdopen(real, "wb");
+#else
+    const int real = fcntl(1, F_DUPFD_CLOEXEC, 3);
+    if (real < 0 || dup2(2, 1) != 1) throw Error("The standard output can't be used.");
+    std::FILE *out = fdopen(real, "wb");
+#endif
+    if (!out) throw Error("The standard output can't be used.");
+    mcp::Tools tools(mcp::Access(options.mode, options.folders));
+    if (!options.plain.empty()) tools.open(from_utf8(options.plain[0]));
+    mcp::Server(
+        tools, [](std::string &line) { return static_cast<bool>(std::getline(std::cin, line)); },
+        [&](const std::string &line) {
+            std::fwrite(line.data(), 1, line.size(), out);
+            std::fputc('\n', out);
+            std::fflush(out);
+        })
+        .run();
+    std::fclose(out);
+    return 0;
 }
 
 int run(const std::vector<std::string> &args) {
@@ -282,6 +316,32 @@ int run(const std::vector<std::string> &args) {
     if (command == "measure") {
         if (options.plain.size() != 2) need(3);
         return measure(open(options.plain[0], notes).document().body(), options);
+    }
+    if (command == "mcp") {
+        if (options.plain.size() > 1) need(1);
+        return serve(options);
+    }
+    if (command == "find") {
+        need(2);
+        const Json query = Json::parse(options.plain[1], nullptr, false);
+        if (query.is_discarded()) throw Error("The query is not valid JSON. An example: {\"what\": \"edges\", \"side\": \"top\"}");
+        std::cout << find_geometry(open(options.plain[0], notes).document(), query).dump(2) << "\n";
+        return 0;
+    }
+    if (command == "render") {
+        need(2);
+        if (ending(options.plain[1]) != ".png") throw Error("\"" + options.plain[1] + "\" must end in .png.");
+        const Session session = ending(options.plain[0]) == ".json" ? run_script(options.plain[0], notes) : open(options.plain[0], notes);
+        const render::Drawn drawn = render::draw(scene(session.document(), std::max(options.picture.width, options.picture.height)), options.picture);
+        write_safely(from_utf8(options.plain[1]), render::png(drawn.picture), false);
+        Json tags = Json::array();
+        for (const render::Tag &t : drawn.tags) tags.push_back({{"number", t.number}, {"face", t.face}});
+        if (options.json) std::cout << Json{{"file", options.plain[1]}, {"faces", tags}}.dump(2) << "\n";
+        else {
+            std::printf("Wrote %s\n", options.plain[1].c_str());
+            for (const render::Tag &t : drawn.tags) std::printf("%3d  %s\n", t.number, t.face.c_str());
+        }
+        return 0;
     }
     if (command == "recover") {
         need(1);

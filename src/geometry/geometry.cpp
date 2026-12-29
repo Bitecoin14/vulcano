@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <mutex>
 #include <set>
 
 #include <BRepAlgoAPI_Common.hxx>
@@ -241,7 +242,11 @@ Shape change_edges(const Shape &shape, const std::vector<EdgeRef> &wanted, const
 
 } // namespace
 
-Shape::Shape(NamedShape shape) : data_(std::make_shared<const NamedShape>(std::move(shape))) {}
+struct Shape::Known {
+    std::once_flag once;
+    Measures measures;
+};
+Shape::Shape(NamedShape shape) : data_(std::make_shared<const NamedShape>(std::move(shape))), known_(std::make_shared<Known>()) {}
 
 Shape make_box(const Vec3 &corner, const Vec3 &size, const std::string &name) {
     perf::Zone zone(Subsystem::Geometry);
@@ -360,6 +365,18 @@ Shape intersect(const Shape &base, const Shape &tool) {
     });
 }
 
+double overlap(const Shape &a, const Shape &b) {
+    perf::Zone zone(Subsystem::Geometry);
+    if (!a || !b) return 0;
+    const Bnd_Box first = bounds(a.get().shape), second = bounds(b.get().shape);
+    if (first.IsOut(second)) return 0;
+    return guarded("Looking for an overlap", [&] {
+        NamedShape common = run_boolean<BRepAlgoAPI_Common>(a.get(), {b}, false);
+        if (!right(Operation::Intersect, a.get(), {b}, common)) throw Error("The kernel gave a wrong result for the overlap of two bodies, so it is not known.");
+        return common.shape.IsNull() || count(common.shape, TopAbs_SOLID) == 0 ? 0.0 : accurate_volume(common.shape);
+    });
+}
+
 std::vector<EdgeRef> edges_between(const Shape &shape, const std::string &face1, const std::string &face2) {
     return refs(shape, [&](const std::set<std::string> &faces) { return faces == std::set<std::string>{face1, face2}; });
 }
@@ -418,17 +435,19 @@ Shape together(const std::vector<Shape> &shapes) {
 }
 
 Measures measure(const Shape &shape) {
-    perf::Zone zone(Subsystem::Geometry);
     const TopoDS_Shape &s = shape.get().shape;
-    Measures m;
-    GProp_GProps p;
-    BRepGProp::VolumeProperties(s, p, 1e-7); // without the accuracy, OCCT can be 0.02% off
-    m.volume = p.Mass();
-    m.centre = vec(p.CentreOfMass());
-    m.area = area(s);
-    const Bnd_Box box = bounds(s);
-    m.low = vec(box.CornerMin()), m.high = vec(box.CornerMax());
-    m.solids = count(s, TopAbs_SOLID), m.faces = count(s, TopAbs_FACE), m.edges = count(s, TopAbs_EDGE);
+    Measures &m = shape.known_->measures;
+    std::call_once(shape.known_->once, [&] {
+        perf::Zone zone(Subsystem::Geometry);
+        GProp_GProps p;
+        BRepGProp::VolumeProperties(s, p, 1e-7); // without the accuracy, OCCT can be 0.02% off
+        m.volume = p.Mass();
+        m.centre = vec(p.CentreOfMass());
+        m.area = area(s);
+        const Bnd_Box box = bounds(s);
+        m.low = vec(box.CornerMin()), m.high = vec(box.CornerMax());
+        m.solids = count(s, TopAbs_SOLID), m.faces = count(s, TopAbs_FACE), m.edges = count(s, TopAbs_EDGE);
+    });
     return m;
 }
 

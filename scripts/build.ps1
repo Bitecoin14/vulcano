@@ -14,6 +14,8 @@ $bat = Join-Path $env:TEMP "vulcano-build-$PID.cmd"
 @echo off
 set "PATH=${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer;%PATH%"
 call "$vs\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
+rem Microsoft's script replaces this with the vcpkg inside Visual Studio, which would build some libraries a second time.
+set "VCPKG_ROOT=$env:VCPKG_ROOT"
 set "PATH=$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
 cd /d "$root"
 cmake --preset $Preset || exit /b 1

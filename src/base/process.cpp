@@ -70,11 +70,10 @@ ProcessResult run_process(const std::filesystem::path &program, const std::vecto
     // Waiting is counted in steps and not by the clock, so that a computer that sleeps meanwhile makes no difference.
     constexpr double step = 0.1;
     double waited = 0, idle = 0;
-    for (std::uint64_t used = 0; WaitForSingleObject(process.h, static_cast<DWORD>(step * 1000)) != WAIT_OBJECT_0;) {
-        FILETIME begin, end, kernel{}, user{};
-        GetProcessTimes(process.h, &begin, &end, &kernel, &user);
-        const auto number = [](const FILETIME &t) { return static_cast<std::uint64_t>(t.dwHighDateTime) << 32 | t.dwLowDateTime; };
-        const std::uint64_t now = number(kernel) + number(user);
+    for (ULONG64 used = 0; WaitForSingleObject(process.h, static_cast<DWORD>(step * 1000)) != WAIT_OBJECT_0;) {
+        // Not GetProcessTimes: it counts in steps of 16 ms, so a program that mostly waits for the disk would seem to do nothing.
+        ULONG64 now = used;
+        QueryProcessCycleTime(process.h, &now);
         waited += step, idle = now == used ? idle + step : 0, used = now;
         if (waited < limits.seconds && idle < limits.idle) continue;
         TerminateJobObject(job.h, 1);

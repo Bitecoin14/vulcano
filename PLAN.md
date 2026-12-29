@@ -1,6 +1,6 @@
 # Vulcano: framework plan
 
-Status: revision 6, 2026-12-29. **M0** tests pass on Windows and Linux; native Wayland and the first start on Windows are open ([results](docs/M0-RESULTS.md)). **M1** is finished ([status](docs/M1-STATUS.md)).
+Status: revision 7, 2026-12-29. **M0** tests pass on Windows and Linux; native Wayland and the first start on Windows are open ([results](docs/M0-RESULTS.md)). **M1** is finished ([status](docs/M1-STATUS.md)). **M2** is written and tested; no real AI model has been measured yet ([status](docs/M2-STATUS.md)).
 
 | Document | Contents |
 |---|---|
@@ -210,15 +210,15 @@ through a local pipe/socket so the user sees changes live. No network port is op
 | Tool | Purpose |
 |---|---|
 | `describe_model` | Feature tree, parameters, dimensions, errors |
-| `find_geometry` | Query such as "vertical edges of the top pocket", returning stable names |
+| `find_geometry` | Conditions such as "edges, vertical, of the feature pocket1", returning stable names |
 | `list_commands` | Commands, schemas and examples, on demand |
 | `apply_commands` | Run a batch as one undo step, with a dry-run option |
 | `measure` | Distance, volume, mass, interference |
 | `run_checks` | Evaluate the design checks (below) |
-| `check_standards` | List standards problems in a model or drawing, with rule, clause and location |
+| `check_standards` | List standards problems in a model or drawing, with rule, clause and location (M5, when there are rules) |
 | `render_view` | PNG from one or several angles |
 | `get_performance` | Heatmap data: which features and subsystems cost the most |
-| `import_file`, `export_file` | Within allowed folders only |
+| `import_file`, `export_file`, `new_model` | Within allowed folders only. Nothing is overwritten or thrown away without saying so |
 
 ### What the research changed
 
@@ -284,7 +284,7 @@ src/
   standards/  pack loader, rule engine, conformity reports
   commands/   command definitions, schemas, undo, journal
   io/         one module per format
-  render/     viewport interface, OCCT viewer, offscreen rendering
+  render/     pictures without a window; later the view for the GUI
   mcp/        AI server
 apps/         cli/  gui/  worker/
 standards/    iso/ (data packs, later asme/)

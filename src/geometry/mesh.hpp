@@ -30,6 +30,9 @@ struct MeshQuality {
 struct MeshResult {
     Mesh mesh;
     double deviation = 0; // the largest distance found
+    std::vector<std::string> names;                // of the faces
+    std::vector<std::uint32_t> face;               // for every triangle, the number of its name
+    std::vector<std::vector<std::uint32_t>> lines; // the points along every edge, without the seams of round faces
 };
 // Checks the finished mesh: closed, close enough to the surface everywhere, and the right volume. Throws Error otherwise.
 MeshResult make_mesh(const Shape &shape, const MeshQuality &quality);
