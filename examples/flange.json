@@ -1,0 +1,61 @@
+// A flange made from sketches. Run it with: vulcano run examples/flange.json --step flange.step
+{
+  "commands": [
+    { "cmd": "part", "number": "EX-002", "title": "Flange", "material": "S235JR", "density": 7850 },
+    { "cmd": "set_parameter", "name": "outside", "value": "120 mm" },
+    { "cmd": "set_parameter", "name": "hub", "value": "60 mm" },
+    { "cmd": "set_parameter", "name": "bore", "value": "40 mm" },
+    { "cmd": "set_parameter", "name": "thickness", "value": "12 mm" },
+    { "cmd": "set_parameter", "name": "height", "value": "35 mm" },
+    { "cmd": "set_parameter", "name": "bolt_circle", "value": "(outside + hub) / 2" },
+    { "cmd": "set_parameter", "name": "bolt", "value": "9 mm" },
+
+    // Half of the section, seen from the front. The numbers are only a rough drawing; the constraints make it exact.
+    { "cmd": "sketch", "name": "section", "plane": "xz",
+      "shapes": [
+        { "shape": "line", "name": "bottom", "from": [20, 0], "to": [58, 1] },
+        { "shape": "line", "name": "rim", "from": [58, 1], "to": [60, 11] },
+        { "shape": "line", "name": "flat", "from": [60, 11], "to": [31, 12] },
+        { "shape": "line", "name": "neck", "from": [31, 12], "to": [30, 36] },
+        { "shape": "line", "name": "top", "from": [30, 36], "to": [21, 35] },
+        { "shape": "line", "name": "inside", "from": [21, 35], "to": [20, 0] }
+      ],
+      "constraints": [
+        { "constraint": "horizontal", "of": ["bottom", "flat", "top"] },
+        { "constraint": "vertical", "of": ["rim", "neck", "inside"] },
+        { "constraint": "coincident", "of": ["bottom.start", "x_axis"] },
+        { "constraint": "distance", "of": ["y_axis", "inside"], "value": "bore / 2" },
+        { "constraint": "distance", "of": ["y_axis", "neck"], "value": "hub / 2" },
+        { "constraint": "distance", "of": ["y_axis", "rim"], "value": "outside / 2" },
+        { "constraint": "distance", "of": "rim", "value": "thickness" },
+        { "constraint": "distance", "of": "inside", "value": "height" }
+      ] },
+    { "cmd": "revolve", "name": "body", "sketch": "section", "axis": "y_axis" },
+
+    // Four bolt holes on a construction circle, drawn on the flat face.
+    { "cmd": "sketch", "name": "bolts", "plane": "body/side(section/flat)",
+      "shapes": [
+        { "shape": "circle", "name": "pitch", "centre": [0, 0], "diameter": "bolt_circle", "construction": true },
+        { "shape": "circle", "name": "east", "centre": [44, 1], "diameter": "bolt" },
+        { "shape": "circle", "name": "north", "centre": [1, 44], "diameter": "bolt" },
+        { "shape": "circle", "name": "west", "centre": [-44, 1], "diameter": "bolt" },
+        { "shape": "circle", "name": "south", "centre": [1, -44], "diameter": "bolt" }
+      ],
+      "constraints": [
+        { "constraint": "diameter", "of": "pitch", "value": "bolt_circle" },
+        { "constraint": "diameter", "of": "east", "value": "bolt" },
+        { "constraint": "equal", "of": ["east", "north", "west", "south"] },
+        { "constraint": "coincident", "of": ["east.centre", "x_axis"] },
+        { "constraint": "coincident", "of": ["west.centre", "x_axis"] },
+        { "constraint": "coincident", "of": ["north.centre", "y_axis"] },
+        { "constraint": "coincident", "of": ["south.centre", "y_axis"] },
+        { "constraint": "coincident", "of": ["east.centre", "pitch"] },
+        { "constraint": "coincident", "of": ["north.centre", "pitch"] },
+        { "constraint": "coincident", "of": ["west.centre", "pitch"] },
+        { "constraint": "coincident", "of": ["south.centre", "pitch"] }
+      ] },
+    { "cmd": "extrude", "name": "bolt_holes", "sketch": "bolts", "through": true, "operation": "cut" },
+
+    { "cmd": "fillet", "radius": 3, "edges": [{ "between": ["body/side(section/flat)", "body/side(section/neck)"] }] }
+  ]
+}

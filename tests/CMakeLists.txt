@@ -1,0 +1,27 @@
+add_executable(cad_tests expression_test.cpp sketch_test.cpp commands_test.cpp solids_test.cpp exchange_test.cpp bodies_test.cpp files_test.cpp)
+target_link_libraries(cad_tests PRIVATE cad_commands cad_io Catch2::Catch2WithMain)
+add_dependencies(cad_tests cad_worker)
+foreach(part base sketch sketch-random geometry solids commands exchange exchange-damaged bodies files)
+    add_test(NAME cad_${part} COMMAND cad_tests "[${part}]")
+endforeach()
+
+# The goal of milestone M1, through the real program.
+set(work ${CMAKE_BINARY_DIR}/cli-test)
+file(MAKE_DIRECTORY ${work})
+add_test(NAME cli_bracket COMMAND vulcano run ${CMAKE_SOURCE_DIR}/examples/bracket.json --step ${work}/bracket.step --save ${work}/bracket.vpart)
+add_test(NAME cli_flange COMMAND vulcano run ${CMAKE_SOURCE_DIR}/examples/flange.json --step ${work}/flange.step --save ${work}/flange.vpart)
+add_test(NAME cli_file_names COMMAND vulcano run ${CMAKE_SOURCE_DIR}/examples/bracket.json --step "${work}/Prüfstück é.step" --save "${work}/Prüfstück é.vpart")
+add_test(NAME cli_check COMMAND vulcano check ${work}/bracket.vpart --json)
+add_test(NAME cli_convert_stl COMMAND vulcano convert ${work}/bracket.vpart ${work}/bracket.stl --tolerance "0.1 mm")
+add_test(NAME cli_convert_step COMMAND vulcano convert ${work}/bracket.step ${work}/imported.vpart)
+add_test(NAME cli_measure COMMAND vulcano measure ${work}/bracket.vpart hole1.1/side hole1.2/side)
+add_test(NAME cli_profile_part COMMAND vulcano profile ${work}/bracket.vpart ${work}/part.html)
+set_tests_properties(cli_convert_stl cli_convert_step PROPERTIES PASS_REGULAR_EXPRESSION "Checks  all passed")
+set_tests_properties(cli_measure PROPERTIES PASS_REGULAR_EXPRESSION "Spacing 30 mm") # depth - 2 * edge
+add_test(NAME cli_profile COMMAND vulcano profile ${CMAKE_SOURCE_DIR}/examples/bracket.json ${work}/bracket.html)
+set_tests_properties(cli_file_names PROPERTIES PASS_REGULAR_EXPRESSION "Prüfstück é.step")
+set_tests_properties(cli_flange PROPERTIES PASS_REGULAR_EXPRESSION "Checks  all passed")
+set_tests_properties(cli_bracket PROPERTIES FIXTURES_SETUP bracket PASS_REGULAR_EXPRESSION "Checks  all passed")
+set_tests_properties(cli_check cli_convert_stl cli_convert_step cli_measure cli_profile_part PROPERTIES FIXTURES_REQUIRED bracket)
+
+add_test(NAME cad_architecture COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/architecture.cmake)

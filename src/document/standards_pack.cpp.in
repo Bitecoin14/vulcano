@@ -1,0 +1,5 @@
+// Made by CMake from standards/iso/pack.json. Change that file instead.
+namespace cad {
+extern const char *const kIsoPack;
+const char *const kIsoPack = R"pack(@ISO_PACK@)pack";
+} // namespace cad

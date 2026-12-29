@@ -1,0 +1,129 @@
+# Builds and tests on both systems, and watches speed, memory and size (feature PF-03).
+# The libraries are saved before the tests run, so that a failing test does not cost another hour of building them.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180 # the first run builds the libraries
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the compiler, tools and vcpkg
+        run: sudo scripts/setup-ubuntu.sh "$USER"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: libraries
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-linux-${{ hashFiles('vcpkg.json', 'scripts/setup-ubuntu.sh') }}
+          restore-keys: vcpkg-linux-
+      - name: Build the libraries
+        run: VCPKG_ROOT=~/vcpkg VCPKG_DISABLE_METRICS=1 cmake --preset linux
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.libraries.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
+      - name: Build and test
+        run: mkdir -p ~/build && scripts/build.sh linux
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 240
+    env:
+      VCPKG_ROOT: C:\src\vcpkg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get vcpkg
+        shell: pwsh
+        run: |
+          $tag = (Select-String -Path scripts/setup-ubuntu.sh -Pattern '^vcpkg_tag=(.+)$').Matches[0].Groups[1].Value
+          git clone --quiet https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+          git -C $env:VCPKG_ROOT -c advice.detachedHead=false checkout --quiet $tag
+          & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: libraries
+        with:
+          path: ~\AppData\Local\vcpkg\archives
+          key: vcpkg-windows-${{ hashFiles('vcpkg.json', 'scripts/setup-ubuntu.sh') }}
+          restore-keys: vcpkg-windows-
+      - name: Build the libraries
+        shell: pwsh
+        run: '& "$env:VCPKG_ROOT\vcpkg.exe" install --triplet x64-windows-release --host-triplet x64-windows-release --x-install-root=build/windows/vcpkg_installed --no-print-usage --disable-metrics'
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.libraries.outputs.cache-hit != 'true'
+        with:
+          path: ~\AppData\Local\vcpkg\archives
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
+      - name: Build and test
+        shell: pwsh
+        run: scripts/build.ps1
+
+  performance:
+    runs-on: ubuntu-24.04
+    needs: linux # so that the libraries are in the cache
+    timeout-minutes: 90
+    permissions:
+      contents: write # for the branch with the results; pull requests from forks never get this
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: sudo scripts/setup-ubuntu.sh "$USER"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-linux-${{ hashFiles('vcpkg.json', 'scripts/setup-ubuntu.sh') }}
+          restore-keys: vcpkg-linux-
+      - name: Build this version
+        run: |
+          export VCPKG_ROOT=~/vcpkg VCPKG_DISABLE_METRICS=1
+          cmake --preset linux
+          cmake --build ~/build/linux --target vulcano cad_bench
+      - name: Compare a pull request with its base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          export VCPKG_ROOT=~/vcpkg VCPKG_DISABLE_METRICS=1
+          git worktree add ~/base "$BASE"
+          (cd ~/base && cmake --preset linux -B ~/build/base && cmake --build ~/build/base --target vulcano cad_bench)
+          python3 scripts/bench.py measure --build ~/build/linux --commit "${HEAD:0:7}" --out new.json --base ~/build/base --base-commit "${BASE:0:7}" --base-out old.json
+          set -o pipefail
+          python3 scripts/bench.py compare old.json new.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Add this version to the history
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          python3 scripts/bench.py measure --build ~/build/linux --commit "${GITHUB_SHA:0:7}" --out new.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin performance-history >/dev/null; then
+            git fetch origin performance-history && git worktree add ~/history -B performance-history origin/performance-history
+          else
+            git worktree add --detach ~/history && git -C ~/history switch --orphan performance-history
+          fi
+          cp new.json ~/history/"$(date +%s)-${GITHUB_SHA:0:7}.json"
+          python3 scripts/bench.py report --history ~/history --out report.html
+          git -C ~/history add -A && git -C ~/history commit -qm "Results of ${GITHUB_SHA:0:7}" && git -C ~/history push origin performance-history
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: performance
+          path: |
+            *.json
+            report.html
+            !vcpkg.json
+            !CMakePresets.json
+          if-no-files-found: ignore

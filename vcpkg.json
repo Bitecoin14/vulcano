@@ -1,0 +1,35 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "vulcano",
+  "version-string": "0.0.0",
+  "description": "Open-source parametric CAD",
+  "license": "LGPL-2.1-or-later",
+  "supports": "x64 & (windows | linux)",
+  "builtin-baseline": "9eec002df1cd109f8f104cd966a763daf9751489",
+  "dependencies": [
+    { "name": "opencascade", "default-features": false, "features": ["freetype"] },
+    "catch2",
+    "nlohmann-json",
+    "zlib",
+    "eigen3",
+    "boost-graph"
+  ],
+  "features": {
+    "gui": {
+      "description": "Qt user interface",
+      "dependencies": [
+        {
+          "name": "qtbase",
+          "default-features": false,
+          "features": ["doubleconversion", "freetype", "gui", "harfbuzz", "opengl", "pcre2", "png", "thread", "widgets"]
+        },
+        {
+          "name": "qtbase",
+          "default-features": false,
+          "features": ["egl", "fontconfig", "wayland", "xcb", "xcb-xlib", "xkbcommon-x11"],
+          "platform": "linux"
+        }
+      ]
+    }
+  }
+}

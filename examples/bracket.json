@@ -1,0 +1,24 @@
+// An angle bracket. Run it with: vulcano run examples/bracket.json --step bracket.step
+{
+  "commands": [
+    { "cmd": "part", "number": "EX-001", "title": "Angle bracket", "material": "S235JR", "density": 7850 },
+    { "cmd": "set_parameter", "name": "width", "value": "100 mm" },
+    { "cmd": "set_parameter", "name": "depth", "value": "60 mm" },
+    { "cmd": "set_parameter", "name": "height", "value": "60 mm" },
+    { "cmd": "set_parameter", "name": "thickness", "value": "10 mm" },
+    { "cmd": "set_parameter", "name": "edge", "value": "depth / 4" },
+    { "cmd": "set_parameter", "name": "bolt", "value": "8 mm" },
+
+    { "cmd": "box", "name": "base", "size": ["width", "depth", "thickness"] },
+    { "cmd": "box", "name": "upright", "size": ["thickness", "depth", "height"] },
+
+    { "cmd": "hole", "diameter": "bolt",
+      "at": [[30, "edge", "thickness"], [30, "depth - edge", "thickness"],
+             ["width - 15 mm", "edge", "thickness"], ["width - 15 mm", "depth - edge", "thickness"]] },
+    { "cmd": "hole", "diameter": "bolt", "direction": "x",
+      "at": [[0, "edge", "height - 20 mm"], [0, "depth - edge", "height - 20 mm"]] },
+
+    { "cmd": "fillet", "radius": 8, "edges": [{ "between": ["upright/right", "base/top"] }] },
+    { "cmd": "chamfer", "distance": 2, "edges": [{ "between": ["upright/right", "upright/top"] }] }
+  ]
+}

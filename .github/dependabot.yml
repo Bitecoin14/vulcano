@@ -1,0 +1,10 @@
+# Suggests new versions of the actions that the CI workflow uses. Libraries are pinned in vcpkg.json and updated by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

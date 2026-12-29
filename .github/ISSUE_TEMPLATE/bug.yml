@@ -1,0 +1,27 @@
+name: Something is wrong
+description: A wrong result, a crash, or a message that doesn't help
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      description: For a wrong size or volume, say how you calculated the right one.
+    validations: { required: true }
+  - type: textarea
+    id: script
+    attributes:
+      label: Script and command
+      description: The JSON script and the command line that show it. You can also attach a .vpart or STEP file. Everything here is public.
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: Commit
+      description: "git rev-parse --short HEAD"
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows, Linux, Both]
+    validations: { required: true }
